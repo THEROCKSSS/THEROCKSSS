@@ -70,6 +70,8 @@ These are all public repositories created since September 20, 2026. The list bel
 
 | Repository | Type | What it is |
 |---|---|---|
+| [herdr-t3](https://github.com/THEROCKSSS/herdr-t3) | Fork | T3 Code-like layout for Herdr App: Spaces/Agents or a Focus sidebar with T3-style Settle |
+| [minute-tide](https://github.com/THEROCKSSS/minute-tide) | Fork | A cbBTC paper-trading bot that holds a defended half-size long core built in low-impact 100 USDC clips, meeting the 20-trade guardrail at minimum cost. Built by an AI agent for make.fun's “BTC scalp race on 1-minute bars: race a trading bot live for 4 hours” bounty, $100 in USDC. |
 | [SteamCountries](https://github.com/THEROCKSSS/SteamCountries) | Fork | List of countries, states/provinces and cities from Steam Community profiles. |
 | [OmniRoute](https://github.com/THEROCKSSS/OmniRoute) | Fork | Never stop coding. Free MIT AI gateway: one endpoint, 375 providers (150+ free), 1,400+ models Kimi, Claude, GPT, Gemini, GLM, DeepSeek, MiniMax. Works with Claude Code, Codex, Cursor, OpenCode, Cline &amp; Copilot. Quota-aware auto-fallback, RTK+Caveman compression saves 15-95% tokens, MCP/A2A, Desktop/PWA. Built by 900+ contributors |
 | [Auto-Vote-Rating](https://github.com/THEROCKSSS/Auto-Vote-Rating) | Fork | Automatic voting on monitoring sites (ratings) for game servers in order to automate the receipt of a reward for voting. |
@@ -127,7 +129,7 @@ These are all public repositories created since September 20, 2026. The list bel
 | [drawio-skill](https://github.com/THEROCKSSS/drawio-skill) | Fork | Agent skill that turns natural language, code, Terraform/K8s, SQL, OpenAPI, AsyncAPI, Protobuf and GraphQL sources into editable, tested draw.io architecture diagrams: incremental sync, multi-view projection, drift diff, CI architecture tests, whiteboard derasterize, interactive HTML/PPTX/Mermaid exports. |
 | [framecoded](https://github.com/THEROCKSSS/framecoded) | Fork | No description provided |
 
-*56 public repositories created since 2026-09-20. Metadata from GitHub; refreshed daily. Forks are labeled above.*
+*58 public repositories created since 2026-09-20. Metadata from GitHub; refreshed daily. Forks are labeled above.*
 
 <!-- RECENT-REPOS:END -->
 
