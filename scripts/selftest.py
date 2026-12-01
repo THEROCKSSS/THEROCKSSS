@@ -50,7 +50,7 @@ def check_assets():
                 print(f"  ok: {name} (valid JSON)")
             except Exception as e:
                 note("FAIL", f"{name} invalid JSON: {e}")
-    for required in ("banner.svg", "footer.svg", "stats.svg", "stats.json"):
+    for required in ("hero.svg", "quote-banner.svg", "awesome-jev.svg", "stats.svg", "stats.json"):
         if not os.path.exists(os.path.join(ASSETS, required)):
             note("FAIL", f"assets/{required} missing")
 
