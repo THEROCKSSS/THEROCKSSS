@@ -11,7 +11,7 @@ Produces:
     assets/seasons/<season>.webp animated, one per season
     assets/seasons/<season>-still.webp  still, one per season
     assets/iterations/NN.webp    the ten iterations as stills
-    assets/iterations.webp       the ten-iteration "making of" reel
+    assets/iterations.webp       the ten-iteration "making of" reel, 8.95 s
 
     python3 scripts/build_scene_webp.py                  # everything
     python3 scripts/build_scene_webp.py --only desktop mobile
@@ -121,7 +121,7 @@ def frames_for(name, w, h, view, iteration, season):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d, exist_ok=True)
     args = ["--frames", svg_dir, "--fps", str(FPS), "--width", str(w),
-            "--height", str(h), "--iteration", str(iteration), "--season", season]
+            "--iteration", str(iteration), "--season", season]
     if view:
         args += ["--view", view]
     run([sys.executable, GEN] + args)
@@ -144,7 +144,7 @@ def build_variant(chrome, name, quality):
     encode_webp(os.path.join(ROOT, "frames", name, "png"), webp, quality)
 
     still_svg = os.path.join(ROOT, "frames", name, "still.svg")
-    gen_svg(still_svg, ["--width", str(w), "--height", str(h),
+    gen_svg(still_svg, ["--width", str(w),
                         "--iteration", str(iteration), "--season", season]
             + (["--view", view] if view else []))
     still = os.path.join(ROOT, "assets", "scene%s.png" % suffix)
@@ -210,7 +210,7 @@ def build_reel(quality):
     missing = [p for p in src if not os.path.exists(p)]
     if missing:
         sys.exit("reel needs the iteration stills: %s" % missing[0])
-    hold, fade, fps = 1.05, 0.42, 20
+    hold, fade, fps = 1.30, 0.45, 20   # 10*hold - 9*fade = 8.95 s
     inputs = []
     for p in src:
         inputs += ["-loop", "1", "-framerate", str(fps), "-t", str(hold), "-i", p]

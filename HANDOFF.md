@@ -23,8 +23,8 @@ https://github.com/THEROCKSSS.
   variants, plus `{season}-still.webp` stills. Not wired into `<picture>`; linked from the
   caption under the hero.
 - `assets/iterations/01..10.webp` — **generated** stills, one per iteration of the ladder.
-- `assets/iterations.webp` — **generated** ~8.9 s "making of" reel: the ten iterations
-  crossfaded in order.
+- `assets/iterations.webp` — **generated** 8.95 s / 79-frame "making of" reel: the ten
+  iterations crossfaded in order (10x1.30 s hold - 9x0.45 s crossfade).
 - `assets/quote-banner.svg` — hand-made closer (pull quote, "by Owen")
 - `assets/awesome-jev.svg` — hand-made catalog illustration
 - `assets/stats.svg` + `assets/stats.json` — **generated** daily by `scripts/generate_stats.py`
@@ -121,6 +121,14 @@ dec.tracks.selectedTrack.frameCount;   // 60 for the scene, 73 for the reel
   in the 40–560 × 40–300 box instead, so the wordmark never fights a soft grey ellipse.
 - **Seasons change value, not just hue.** Autumn drops the moon lower and warms it; spring thaws
   the meadow into soft melt patches; summer trades snow for fireflies and grass tufts.
+- **Clouds are painted before the moon.** A wisp across a 33 px disc reads as a smudge, and
+  dithering that gradient costs ~15% of the WebP. The docstring used to claim the opposite.
+- **The design space is fixed at 1440x560.** `--width` and `--view` scale and crop; there is no
+  `--height`, because every ridge, drift and glyph is placed for 560 and any other height used
+  to emit a silently wrong frame.
+- **Verify a WebP by its chunks, not its extension.** `VP8X` means *extended* (alpha or
+  animation), not animated — the animation flag is bit `0x02` of the flags byte at offset 20.
+  `selftest.py` parses ANMF frame counts and summed durations directly.
 - `--check` compares the generator's output byte-for-byte, so CI catches hand edits.
 
 ## Embed policy / known constraints

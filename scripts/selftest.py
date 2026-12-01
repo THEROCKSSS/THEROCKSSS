@@ -76,12 +76,14 @@ def check_media():
             note("FAIL", f"assets/{rel} is {size}b - truncated build?")
             continue
         with open(path, "rb") as fh:
-            head = fh.read(16)
+            head = fh.read(32)
         if rel.endswith(".webp"):
             if not (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
                 note("FAIL", f"assets/{rel} is not a WebP (got {head[:12]!r})")
                 continue
-            is_anim = head[12:16] == b"VP8X"
+            # VP8X means *extended* WebP (alpha or animation), not animated.
+            # The animation flag is bit 0x02 of the VP8X flags byte, at offset 20.
+            is_anim = head[12:16] == b"VP8X" and len(head) > 20 and bool(head[20] & 0x02)
             if is_anim != want_anim:
                 note("FAIL", "assets/%s is %s, expected %s"
                      % (rel, "animated" if is_anim else "a still",

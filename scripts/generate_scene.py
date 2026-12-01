@@ -288,7 +288,7 @@ def milky_way(stage, cfg):
     return ''.join(out)
 
 
-def moon(stage, cfg, t):
+def moon(stage, cfg):
     cx, cy, r, face, shade = cfg['moon']
     out = []
     if stage >= 3:
@@ -322,7 +322,11 @@ def moon(stage, cfg, t):
 
 
 def clouds(t, stage, cfg):
-    """Thin high wisps; the moon drifts behind them."""
+    """Thin high wisps above the treeline.
+
+    Painted *before* the moon, not after: a wisp across a 33px disc reads as a
+    smudge rather than as atmosphere, and dithering it costs ~15% of the WebP.
+    """
     if stage < 8:
         return ''
     rng = random.Random(5150)
@@ -549,7 +553,7 @@ def tree(x, base, height, width, fill, cfg, stage, snow=0.0, seed=0, lit=0.0):
                 kind='bud' if kind == 'spring' else 'pine')
 
 
-def treeline(base, count, hmin, hmax, fill, cfg, stage, seed, jitter=6,
+def treeline(base, hmin, hmax, fill, cfg, stage, seed, jitter=6,
              snow=0.0, lit=0.0):
     rng = random.Random(seed)
     out = []
@@ -917,7 +921,7 @@ def woodpile(stage, cfg):
     return ''.join(out)
 
 
-def fence(stage, cfg):
+def fence(cfg):
     out = []
     x0 = CABIN_X - 152
     for i in range(3):
@@ -1137,11 +1141,6 @@ def defs(cfg, stage):
       <stop offset="1" stop-color="#02040a" stop-opacity="0.85"/>
     </radialGradient>''')
 
-    d.append('''<radialGradient id="typeScrim" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#03060c" stop-opacity="0.78"/>
-      <stop offset="1" stop-color="#03060c" stop-opacity="0"/>
-    </radialGradient>''')
-
     d.append('''<linearGradient id="rangeShade" x1="0" y1="120" x2="0" y2="410"
         gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#000000" stop-opacity="0"/>
@@ -1316,6 +1315,11 @@ def defs(cfg, stage):
 # --------------------------------------------------------------------------
 def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=None):
     """Iteration `stage` of the scene, at time `t` of the loop."""
+    if height != H:
+        # every ridge, drift and glyph is placed in a 560px-tall design space;
+        # accepting another height would emit a silently wrong frame
+        raise SystemExit('the scene is drawn for height=%d; scale with --width/--view'
+                         % H)
     if stage <= 1:
         return build_v1(t, width, height, view_x, view_w)
     if stage < THRESH['seasons']:
@@ -1339,7 +1343,7 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(milky_way(stage, cfg))
     out.append(stars(t, stage, cfg))
     out.append(clouds(t, stage, cfg))
-    out.append(moon(stage, cfg, t))
+    out.append(moon(stage, cfg))
 
     out.append(mountain(FAR, BASE, cfg['far'][0], cfg['far'][1], stage,
                         shade_op=0.55, rim_op=0.42, wid=1.4,
@@ -1355,10 +1359,10 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append('<rect x="0" y="%d" width="%d" height="150" fill="url(#fogBand)" '
                'opacity="%.2f"/>' % (BASE - 130, W, 0.55 if on['depth'] else 0.85))
 
-    out.append(treeline(BASE + 10, 64, 12, 30, cfg['tree_far'], cfg, stage,
+    out.append(treeline(BASE + 10, 12, 30, cfg['tree_far'], cfg, stage,
                         seed=91, snow=snow_amt * 0.5, lit=1.0))
     out.append(land(stage, cfg))
-    out.append(treeline(432, 30, 16, 40, cfg['tree_far'], cfg, stage,
+    out.append(treeline(432, 16, 40, cfg['tree_far'], cfg, stage,
                         seed=205, jitter=5, snow=snow_amt * 0.5, lit=0.8))
     out.append(pond(stage, cfg))
     out.append(snow_bank(stage, cfg))
@@ -1368,7 +1372,7 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(smoke(t, stage, cfg, 1.0 if cfg['name'] in ('winter', 'autumn') else 0.75))
     out.append(raven(stage))
     out.append(woodpile(stage, cfg))
-    out.append(fence(stage, cfg))
+    out.append(fence(cfg))
     out.append(near_band(470, 13, 34, 62, seed=205, cfg=cfg, stage=stage,
                          jitter=4, snow=0.0, lit=0.7))
     out.append(near_band(500, 10, 52, 88, seed=143, cfg=cfg, stage=stage,
@@ -1468,7 +1472,6 @@ def main():
     ap.add_argument('--season', default='winter',
                     help='spring|summer|autumn|winter|auto')
     ap.add_argument('--width', type=int, default=W)
-    ap.add_argument('--height', type=int, default=H)
     ap.add_argument('--view', help='crop as X:WIDTH in design space')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--check', action='store_true')
@@ -1499,14 +1502,14 @@ def main():
         n = int(round(LOOP * args.fps))
         for i in range(n):
             svg = build(i * LOOP / n, args.iteration, season,
-                        args.width, args.height, int(vx),
+                        args.width, H, int(vx),
                         int(vw) if vw else None)
             open(os.path.join(args.frames, 'f%04d.svg' % i), 'w',
                  encoding='utf-8', newline='\n').write(svg)
         print('wrote %d frames to %s' % (n, args.frames))
         return
 
-    svg = build(0.0, args.iteration, season, args.width, args.height,
+    svg = build(0.0, args.iteration, season, args.width, H,
                 int(vx), int(vw) if vw else None)
     if args.check:
         cur = open(args.out, encoding='utf-8').read() if os.path.exists(args.out) else None
