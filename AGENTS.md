@@ -28,8 +28,12 @@ https://github.com/THEROCKSSS — treat it as production.
   2026-12-01), github-readme-stats (deploy paused), profile-trophy (402), readme-activity-graph (402).
 - **GitHub camo caches README images** — the stats card may lag a few hours behind the repo.
   That is normal.
-- **Ship straight to `main`** — the profile README renders only from the default branch.
-  Commit, push, done.
+- **Nothing is pushed straight to `main`.** Every change — a typo, an asset, a workflow — goes
+  through a pull request, and the branch is protected to enforce it. The profile renders from the
+  default branch, so a merge *is* the publish step; that is exactly why it gets reviewed first.
+  There is no bypass actor on the ruleset — not for the owner's token, not for Actions — so the
+  daily stats refresh publishes to a `chore/stats` branch and keeps one pull request open instead
+  of committing.
 - **No credentials, no personal email** anywhere in this repo. Public attribution name is
   **Owen** ("by Owen").
 
@@ -51,3 +55,12 @@ https://github.com/THEROCKSSS — treat it as production.
 
 - Maintain `HANDOFF.md` with state + evidence — work must resume after interruption.
 - `README.md` is the deliverable; everything else exists to keep it accurate.
+
+## Review
+
+Pull requests here are reviewed by the lab's own **Mira** bot before a human reads them. It reads
+the diff and comments — it never merges, pushes, or closes.
+
+It is wired as a **GitHub App** that delivers `pull_request` events to Mira's webhook, so reviews
+start from GitHub's own event, not from a poller. The app's private key and the webhook secret
+live in the deployment's environment and credentials store, outside this repo.

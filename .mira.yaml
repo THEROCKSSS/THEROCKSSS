@@ -1,0 +1,13 @@
+# Per-repository review config (Mira reads this over its deployment defaults).
+#
+# Model pinned on purpose: reviews here run on deepseek, not on whatever default
+# the image ships. Endpoint and credentials stay in the deployment config — this
+# file carries no secrets.
+llm:
+  model: "deepseek/deepseek-v4.1-flash-1017"
+  indexing_model: "deepseek/deepseek-v4.1-flash-1017"
+  security_model: "deepseek/deepseek-v4.1-flash-1017"
+
+filter:
+  confidence_threshold: 0.5
+  max_comments: 5
