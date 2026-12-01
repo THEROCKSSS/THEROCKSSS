@@ -46,10 +46,11 @@ GLYPHS = {
     ".": [".....", ".....", ".....", ".....", ".....", ".....", ".....", "##...", "##..."],
 }
 
-# --- raven head, profile, facing left ----------------------------------------
-# Normalised 0..1 outline of a corvid head. Three things make it read as a bird:
-# a long heavy bill tilted down, a marked brow break at the forehead, and the
-# gape notch where the mandibles meet. Nape feathers are short tabs, not a fin.
+# --- the raven ---------------------------------------------------------------
+# The outline below was traced from a stock side-profile raven cutout (pngimg.com,
+# free-for-personal-use), then simplified with RDP and baked in as 65 normalised
+# points so this generator stays offline and deterministic. Everything drawn from
+# it — the hatch, the shading, the eye, the commissure — is generated here.
 RAVEN = [
     (0.158, 0.0), (0.164, 0.007), (0.203, 0.007), (0.209, 0.0), (0.215, 0.007),
     (0.254, 0.007), (0.271, 0.022), (0.288, 0.022), (0.311, 0.036), (0.322, 0.051),
