@@ -42,6 +42,9 @@ CHROME_CANDIDATES = [
 ]
 
 # name -> (width, height, view crop, iteration, season)
+# The hero season is a build argument, not a copy-paste: switching the profile
+# from winter to autumn has to move the mobile crop and the checked-in SVG with
+# it, or a phone silently gets last season's art.
 VARIANTS = {
     "desktop": (1440, 560, None, 10, "winter"),
     "mobile": (880, 560, "460:880", 10, "winter"),
@@ -133,8 +136,9 @@ def frames_for(name, w, h, view, iteration, season):
     return jobs
 
 
-def build_variant(chrome, name, quality):
+def build_variant(chrome, name, quality, hero_season=None):
     w, h, view, iteration, season = VARIANTS[name]
+    season = hero_season or season
     jobs = frames_for(name, w, h, view, iteration, season)
     print("  rasterising %d frames..." % len(jobs))
     raster_many(chrome, jobs)
@@ -237,6 +241,8 @@ def main():
     ap.add_argument("--quality", type=int, default=80)
     ap.add_argument("--chrome")
     ap.add_argument("--season", action="append", choices=SEASONS)
+    ap.add_argument("--hero-season", choices=SEASONS, default="winter",
+                    help="season for the hero itself (desktop + mobile + scene.svg)")
     ap.add_argument("--only", nargs="+", action="extend",
                     choices=["desktop", "mobile", "seasons", "iterations", "reel"])
     ap.add_argument("--keep", action="store_true")
@@ -247,8 +253,8 @@ def main():
 
     for name in ("desktop", "mobile"):
         if name in only:
-            print("%s:" % name)
-            build_variant(chrome, name, args.quality)
+            print("%s (%s):" % (name, args.hero_season))
+            build_variant(chrome, name, args.quality, args.hero_season)
 
     if "seasons" in only:
         print("seasons:")
@@ -263,9 +269,9 @@ def main():
         build_reel(args.quality)
 
     # the static SVG the README links to as its reduced-motion source
-    run([sys.executable, GEN, "--iteration", "10", "--season", "winter",
+    run([sys.executable, GEN, "--iteration", "10", "--season", args.hero_season,
          "--out", os.path.join(ROOT, "assets", "scene.svg")])
-    print("wrote assets/scene.svg")
+    print("wrote assets/scene.svg (iteration 10, %s)" % args.hero_season)
 
     if not args.keep:
         shutil.rmtree(os.path.join(ROOT, "frames"), ignore_errors=True)

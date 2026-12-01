@@ -123,6 +123,29 @@ dec.tracks.selectedTrack.frameCount;   // 60 for the scene, 73 for the reel
   the meadow into soft melt patches; summer trades snow for fireflies and grass tufts.
 - **Clouds are painted before the moon.** A wisp across a 33 px disc reads as a smudge, and
   dithering that gradient costs ~15% of the WebP. The docstring used to claim the opposite.
+- **One light, and everything shares it.** `LIGHT` is the unit vector pointing at the moon;
+  `GROUND_SHADOW` is where a vertical object's shadow lands. Every tree, the cabin, the fence
+  and the woodpile use that single vector, which is what makes the frame read as *lit* rather
+  than as a composition with some dark patches in it.
+- **Terrain shadows are cast, not painted.** `lit_spans()` marches a ray from each point on a
+  ridge toward the light and asks whether that range's own terrain blocks it; the shadowed
+  stretches get a wash that dies out over ~128 px. Memoised per range - the geometry does not
+  animate, so it costs one pass per process, not one per frame. Be precise about what this is:
+  shadow rays against a heightfield, with no bounce, no soft shadow and no colour bleed. In a
+  2D medium that is the honest ceiling, and calling it ray tracing would be a lie.
+- **Cast shadows carry depth.** Length is `min(h * 0.92, 190)` and opacity falls off with
+  distance from the camera, so the treeline 100 px back barely marks the snow while the near
+  pines throw long ones. Every shadow is emitted in a pass *before* any trunk - otherwise a
+  tree drawn early gets a later tree's shadow painted across it.
+- **Contact darkening** (a 2.6 px ellipse where an object meets the snow) is the cheapest
+  ambient occlusion there is, and it is what stops the cabin looking like it floats.
+- **Two "improvements" were tried and reverted; don't redo them blindly.**
+  (a) Replacing the circle-cluster canopy with one noised outline plus clipped lit lobes: the
+  lobes landed inside the crown and read as a glowing yolk. (b) Gaussian-blurring the facet
+  group to soften the hard polygon edges: the filter region clipped at its own boundary and
+  left a visible rectangle. Both looked worse than what they replaced. Render and look before
+  assuming a smoother construction is better - the circle arcs the eye reads as foliage are
+  the thing that makes the canopy work at 880 px.
 - **The design space is fixed at 1440x560.** `--width` and `--view` scale and crop; there is no
   `--height`, because every ridge, drift and glyph is placed for 560 and any other height used
   to emit a silently wrong frame.

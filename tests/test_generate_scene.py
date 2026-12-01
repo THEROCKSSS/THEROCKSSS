@@ -138,6 +138,39 @@ class CliTests(unittest.TestCase):
         self.assertFalse(hasattr(scene_v1, "main"),
                          "scene_v1 should have no main(); use generate_scene.py")
 
+    def test_output_is_stamped_with_what_made_it(self):
+        for stage, season in ((10, "winter"), (10, "autumn"), (6, "winter")):
+            svg = gs.build(0.0, stage, season)
+            self.assertIn('data-iteration="%d"' % stage, svg)
+            self.assertIn('data-season="%s"' % (season if stage >= 9 else "winter"), svg)
+
+    def test_check_honours_the_committed_stamp(self):
+        """Shipping an autumn or mobile hero must not fail the check that guards it."""
+        import subprocess
+        import tempfile
+        script = os.path.join(ROOT, "scripts", "generate_scene.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "autumn.svg")
+            subprocess.run([sys.executable, script, "--season", "autumn", "--out", out],
+                           check=True, capture_output=True)
+            r = subprocess.run([sys.executable, script, "--check", "--out", out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("autumn", r.stdout)
+
+            # any hand edit still fails, and so does a stamp that lies
+            body = open(out, encoding="utf-8").read()
+            open(out, "w", encoding="utf-8").write(body.replace("</svg>", "<!--x--></svg>"))
+            r = subprocess.run([sys.executable, script, "--check", "--out", out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, "hand edit not detected")
+
+            open(out, "w", encoding="utf-8").write(
+                body.replace('data-season="autumn"', 'data-season="winter"'))
+            r = subprocess.run([sys.executable, script, "--check", "--out", out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, "a stamp that lies was not detected")
+
 
 if __name__ == "__main__":
     unittest.main()

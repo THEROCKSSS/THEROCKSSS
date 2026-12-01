@@ -24,6 +24,7 @@ import datetime
 import math
 import os
 import random
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +95,7 @@ def season_cfg(name):
             snow=('#eef6ff', '#9db9d0'),
             land=('#08111a', '#0b1922', '#0f1f2b', '#15303f'),
             tree_far='#08131b', tree_near='#03080c', canopy='#0a1a22',
+            canopy_lit='#2b4f66',
             warm=('#ffb454', '#ffe0ae'),
             mist='#0a1a28', precip='snow', ground='snow',
             moon=(1206, 96, 33, '#e8f1fb', '#c9d9e7'),
@@ -107,6 +109,7 @@ def season_cfg(name):
             snow=('#f2f8ff', '#a8c6d8'),
             land=('#0a1417', '#102021', '#162b25', '#1d3a2c'),
             tree_far='#0b1a19', tree_near='#050e0c', canopy='#14361f',
+            canopy_lit='#3f8a4a',
             warm=('#ffc07a', '#ffe9c7'),
             mist='#0e2630', precip='petal', ground='thaw',
             moon=(1198, 110, 31, '#eaf3fb', '#c9d9e7'),
@@ -120,6 +123,7 @@ def season_cfg(name):
             snow=('#e2f0f8', '#93b6c6'),
             land=('#07130f', '#0b1c14', '#0f2418', '#173a24'),
             tree_far='#071410', tree_near='#030a07', canopy='#0f2c1b',
+            canopy_lit='#2f7a44',
             warm=('#ffb454', '#ffe0ae'),
             mist='#0a2430', precip='firefly', ground='grass',
             moon=(1216, 86, 30, '#eef6ff', '#cfe0ec'),
@@ -128,11 +132,12 @@ def season_cfg(name):
         'autumn': dict(
             sky=('#040306', '#08060d', '#140e13', '#221511'),
             glow='#6f3a1e',
-            far=('#2a2028', '#8a6459'), mid=('#1a1218', '#63402f'),
-            near=('#120d10', '#42291f'),
+            far=('#241b22', '#a07864'), mid=('#140e13', '#6d4835'),
+            near=('#0c090c', '#4a2e22'),
             snow=('#f2eee4', '#b19a86'),
             land=('#100b08', '#1a120c', '#241811', '#33231a'),
-            tree_far='#140d0a', tree_near='#080505', canopy='#3f2411',
+            tree_far='#140d0a', tree_near='#080505', canopy='#4a2c14',
+            canopy_lit='#8a5a2a',
             warm=('#ffb454', '#ffe0ae'),
             mist='#241610', precip='leaf', ground='litter',
             moon=(1148, 148, 38, '#ffd9a8', '#e5b478'),
@@ -352,6 +357,118 @@ def clouds(t, stage, cfg):
 
 
 # --------------------------------------------------------------------------
+# light
+# --------------------------------------------------------------------------
+# One light for the whole frame. The moon sits up and to the right, so shadows
+# are thrown down and to the left. Every object that touches the ground uses
+# this vector - that shared direction is what makes the scene read as lit
+# instead of drawn. It is not a path tracer; it is a fixed light plus real
+# occlusion, which is the part a viewer actually checks.
+LIGHT = (0.940, -0.341)            # unit vector pointing *at* the moon
+GROUND_SHADOW = (-0.955, 0.296)    # where a vertical object's shadow lands
+
+_LIT_CACHE = {}
+
+
+def lit_spans(peaks, base, wobble=1.0, step=7):
+    """Which stretches of a ridge the moon can actually see.
+
+    Marches a ray from each point on the silhouette toward the light and asks
+    whether that ridge's own terrain blocks it. Memoised: the geometry does not
+    animate, so this runs once per range per process, not once per frame.
+    """
+    key = (id(peaks), base, wobble)
+    if key in _LIT_CACHE:
+        return _LIT_CACHE[key]
+    lx, ly = LIGHT
+    spans, start = [], None
+    x = 0.0
+    while x <= W:
+        y = y_at(x, peaks, base, wobble)
+        occluded = False
+        t = 4.0
+        while t < 700.0:
+            xx = x + lx * t
+            if xx > W + 80:
+                break
+            if y_at(xx, peaks, base, wobble) < (y + ly * t) - 0.6:
+                occluded = True
+                break
+            t += 4.0
+        if occluded and start is None:
+            start = x
+        elif not occluded and start is not None:
+            spans.append((start, x))
+            start = None
+        x += step
+    if start is not None:
+        spans.append((start, W))
+    _LIT_CACHE[key] = spans
+    return spans
+
+
+def shadow_bands(peaks, base, wobble, sid, opacity=0.55):
+    """Paint the occlusion shadow onto a ridge face.
+
+    A shadowed stretch is a vertical wash below the ridge that dies out inside
+    ~120 px - not a curtain to the ground, which is what a flat fill reads as.
+    """
+    out = []
+    for i, (x0, x1) in enumerate(lit_spans(peaks, base, wobble)):
+        if x1 - x0 < 10:
+            continue
+        pts = []
+        x = x0
+        while x <= x1:
+            pts.append((x, y_at(x, peaks, base, wobble)))
+            x += 8
+        if len(pts) < 2:
+            continue
+        top = min(p[1] for p in pts)
+        gid = 'fs%s%d' % (sid, i)
+        out.append('<linearGradient id="%s" x1="0" y1="%.0f" x2="0" y2="%.0f" '
+                   'gradientUnits="userSpaceOnUse">'
+                   '<stop offset="0" stop-color="#000000" stop-opacity="0.42"/>'
+                   '<stop offset="0.55" stop-color="#000000" stop-opacity="0.16"/>'
+                   '<stop offset="1" stop-color="#000000" stop-opacity="0"/>'
+                   '</linearGradient>' % (gid, top, top + 128))
+        d = smooth_path(pts)
+        body = d + ' L%.1f %.1f L%.1f %.1fZ' % (pts[-1][0], base, pts[0][0], base)
+        out.append('<path d="%s" fill="url(#%s)" opacity="%.2f"/>' % (body, gid, opacity))
+    return ''.join(out)
+
+
+def ground_shadow(x, base, w, h, op=0.34):
+    """A cast shadow on the snow: umbra plus a longer penumbra, angled off the moon."""
+    dx, dy = GROUND_SHADOW
+    ln = min(h * 0.62, 108.0)     # a 344px pine must not paint the whole field
+    depth = max(0.0, min(1.0, (base - 396.0) / 150.0))
+    op *= 0.42 + 0.58 * depth      # distant trees barely mark the snow
+
+    def shape(scale, pad):
+        tx = x + dx * ln * scale
+        ty = base + dy * ln * scale
+        hw = (w * 0.5) * (1.0 - 0.62 * scale) + pad
+        return ('M%.1f %.1f C %.1f %.1f, %.1f %.1f, %.1f %.1f '
+                'C %.1f %.1f, %.1f %.1f, %.1f %.1fZ'
+                % (x - w * 0.42, base,
+                   x - w * 0.30 + dx * ln * scale * 0.45, base + dy * ln * scale * 0.30,
+                   tx - hw * 1.2, ty - 2,
+                   tx, ty,
+                   tx + hw * 0.35, ty + 3,
+                   x + w * 0.34 + dx * ln * scale * 0.5, base + dy * ln * scale * 0.34,
+                   x + w * 0.42, base))
+    return ('<path d="%s" fill="#02060c" opacity="%.3f"/>'
+            '<path d="%s" fill="#01050a" opacity="%.3f"/>'
+            % (shape(1.42, 2.2), op * 0.42, shape(1.0, 0.0), op))
+
+
+def contact(x, base, w, op=0.42):
+    """The dark seam where an object meets the ground - cheap ambient occlusion."""
+    return ('<ellipse cx="%.1f" cy="%.1f" rx="%.1f" ry="2.6" fill="#01050a" '
+            'opacity="%.2f"/>' % (x, base, max(3.0, w * 0.5), op))
+
+# --------------------------------------------------------------------------
 # terrain
 # --------------------------------------------------------------------------
 def flank(peaks, base, px, direction, span, wobble=1.0, steps=8):
@@ -401,6 +518,8 @@ def mountain(peaks, base, fill, rim, stage, shade_op, rim_op, wid=1.5,
                        'stroke-opacity="0.16" stroke-width="1"/>'
                        % (px, ay + 4, cx2, y_at(cx2, peaks, base, wobble)))
         out.append('</g>')
+        out.append('<g clip-path="url(#mc%s)">%s</g>'
+                   % (sid, shadow_bands(peaks, base, wobble, sid, 0.13)))
         out.append('<path d="%s" fill="url(#rangeLit)" opacity="0.35"/>' % body)
     if snow and snowline:
         out.append(snow_caps(peaks, base, snowline, snow, wobble=wobble, sid=sid))
@@ -516,37 +635,42 @@ def pine(x, base, height, width, fill, snow=0.0, seed=0, lit=0.0, kind='pine'):
 
 
 def broadleaf(x, base, height, width, fill, seed=0, lit=0.0, tint='#0f2c1b'):
-    """A deciduous canopy: a cluster, not a lollipop."""
+    """A deciduous canopy: a cluster, not a lollipop.
+
+    Circles overlap on purpose - the revealed arcs read as foliage mass at this
+    scale. The trunk is omitted on short trees: a 4px stick under a 40px crown
+    is the thing that makes a tree look like clip art.
+    """
     rng = random.Random(seed or int(x * 17 + height))
     cx = x
     trunk_w = max(1.6, width * 0.055)
-    out = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
-           % (cx - trunk_w / 2, base - height * 0.45, trunk_w, height * 0.46, fill)]
-    out.append('<path d="M%.1f %.1f l%.1f -%.1f M%.1f %.1f l%.1f -%.1f" '
-               'stroke="%s" stroke-width="%.1f" fill="none"/>'
-               % (cx, base - height * 0.44, -width * 0.16, -height * 0.2,
-                  cx, base - height * 0.44, width * 0.16, -height * 0.18,
-                  fill, trunk_w * 0.8))
+    out = []
+    if height > 72:
+        out.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
+                   % (cx - trunk_w / 2, base - height * 0.45, trunk_w, height * 0.46, fill))
     blobs = []
-    for _ in range(rng.randint(6, 9)):
-        bx = cx + rng.uniform(-width * 0.34, width * 0.34)
-        by = base - height * rng.uniform(0.52, 0.86)
-        br = width * rng.uniform(0.20, 0.34)
+    for _ in range(rng.randint(7, 10)):
+        bx = cx + rng.uniform(-width * 0.42, width * 0.42)
+        by = base - height * rng.uniform(0.46, 0.88)
+        br = width * rng.uniform(0.17, 0.30)
         blobs.append((bx, by, br))
     for bx, by, br in blobs:
         out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s"/>'
                    % (bx, by, br, fill))
-    for bx, by, br in blobs:
-        out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" opacity="%.2f"/>'
-                   % (bx + br * 0.34, by - br * 0.30, br * 0.62, tint, lit * 0.5))
+    if lit:
+        # moon side: a crescent of lighter foliage *on the edge*, never a core
+        for bx, by, br in blobs:
+            out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" '
+                       'opacity="%.2f"/>'
+                       % (bx + br * 0.52, by - br * 0.40, br * 0.42, tint, lit * 0.30))
     return ''.join(out)
 
 
 def tree(x, base, height, width, fill, cfg, stage, snow=0.0, seed=0, lit=0.0):
     kind = cfg['name']
-    if kind in ('summer', 'autumn') and seed % 10 > 5:
+    if kind in ('summer', 'autumn') and height > 58 and seed % 10 > 5:
         return broadleaf(x, base, height, width, fill, seed=seed,
-                         lit=lit if stage >= 3 else 0.0, tint=cfg['canopy'])
+                         lit=lit if stage >= 3 else 0.0, tint=cfg['canopy_lit'])
     return pine(x, base, height, width, fill,
                 snow=snow if stage >= 2 else 0.0, seed=seed,
                 lit=lit if stage >= 3 else 0.0,
@@ -554,9 +678,9 @@ def tree(x, base, height, width, fill, cfg, stage, snow=0.0, seed=0, lit=0.0):
 
 
 def treeline(base, hmin, hmax, fill, cfg, stage, seed, jitter=6,
-             snow=0.0, lit=0.0):
+             snow=0.0, lit=0.0, shadows=True):
     rng = random.Random(seed)
-    out = []
+    specs = []
     x = -50.0
     while x < W + 50:
         cluster = rng.randint(1, 4)
@@ -565,26 +689,40 @@ def treeline(base, hmin, hmax, fill, cfg, stage, seed, jitter=6,
             h = rng.uniform(hmin, hmax)
             if rng.random() < 0.14:
                 h *= rng.uniform(1.4, 2.1)
-            out.append(tree(px, base + rng.uniform(-jitter, jitter), h,
-                            h * rng.uniform(0.34, 0.52), fill, cfg, stage,
-                            snow=snow, seed=int(px * 13 + h), lit=lit))
+            specs.append((px, base + rng.uniform(-jitter, jitter), h,
+                          h * rng.uniform(0.34, 0.52)))
         x += cluster * rng.uniform(10, 24) + rng.uniform(14, 52)
+    out = []
+    if stage >= 3 and shadows:
+        # Only the individuals tall enough to read as objects cast; a treeline
+        # of 200 tiny quads crosses itself into a cracked-glass mesh.
+        out.append(''.join(ground_shadow(px, py, w, h, 0.16)
+                           for px, py, h, w in specs if h > 58))
+    out.append(''.join(tree(px, py, h, w, fill, cfg, stage, snow=snow,
+                            seed=int(px * 13 + h), lit=lit)
+                       for px, py, h, w in specs))
     return ''.join(out)
 
 
 def near_band(base, count, hmin, hmax, seed, cfg, stage, jitter=6, fill=None,
               snow=0.0, lit=0.0):
     rng = random.Random(seed)
-    out = []
+    specs = []
     x = -40.0
     fill = fill or cfg['tree_near']
     while x < W + 40 and count > 0:
         h = rng.uniform(hmin, hmax)
-        out.append(tree(x, base + rng.uniform(-jitter, jitter), h,
-                        h * rng.uniform(0.36, 0.52), fill, cfg, stage,
-                        snow=snow, seed=int(x * 7 + h), lit=lit))
+        specs.append((x, base + rng.uniform(-jitter, jitter), h,
+                      h * rng.uniform(0.36, 0.52)))
         x += rng.uniform(70, 190)
         count -= 1
+    out = []
+    if stage >= 3:
+        out.append(''.join(ground_shadow(px, py, w, h, 0.20)
+                           for px, py, h, w in specs if h > 52))
+    out.append(''.join(tree(px, py, h, w, fill, cfg, stage, snow=snow,
+                            seed=int(px * 7 + h), lit=lit)
+                       for px, py, h, w in specs))
     return ''.join(out)
 
 
@@ -624,13 +762,14 @@ def ground_detail(cfg, kind):
             r = rng.uniform(0.4, 1.05)
             out.append('<circle cx="%.1f" cy="%.1f" r="%.2f" fill="#eaf4ff" '
                        'opacity="%.2f"/>' % (x, y, r, rng.uniform(0.12, 0.55)))
-        # wind-packed streaks
-        for _ in range(14):
+        # wind-packed streaks: few, short and faint - as full-length 1px lines
+        # they read as scratches on the frame rather than as texture
+        for _ in range(6):
             x = rng.uniform(0, W)
-            y = rng.uniform(440, H - 20)
-            ln = rng.uniform(30, 120)
-            out.append('<path d="M%.1f %.1f q%.1f -4 %.1f 1" fill="none" '
-                       'stroke="#bdd6e8" stroke-opacity="0.10" stroke-width="1"/>'
+            y = rng.uniform(452, H - 24)
+            ln = rng.uniform(22, 58)
+            out.append('<path d="M%.1f %.1f q%.1f -3 %.1f 0.6" fill="none" '
+                       'stroke="#bdd6e8" stroke-opacity="0.07" stroke-width="1"/>'
                        % (x, y, ln / 2, ln))
     elif kind == 'thaw':
         for _ in range(11):
@@ -677,16 +816,35 @@ def ground_detail(cfg, kind):
 
 
 def pond(stage, cfg):
-    """A frozen pond catching the window light - a ground-plane anchor."""
+    """A pond on the left of the clearing - a ground-plane anchor.
+
+    Closed with curves at *both* ends: the old path ended in `L760 540`, which
+    put a hard vertical edge across the field that the phone crop ran straight
+    into. Ice in the cold seasons, dark water in the green ones.
+    """
     if stage < 4:
         return ''
-    return (
-        '<path d="M-40 500 C 120 486, 300 512, 470 500 C 610 490, 700 504, 760 498 '
-        'L760 540 C 600 548, 300 546, -40 534Z" fill="#0a1a26" opacity="0.55"/>'
-        '<path d="M-40 500 C 120 486, 300 512, 470 500 C 610 490, 700 504, 760 498" '
-        'fill="none" stroke="#9dc2da" stroke-opacity="0.20" stroke-width="1.2"/>'
-        '<path d="M40 520 C 200 512, 330 528, 470 520" fill="none" stroke="#cfe4f2" '
-        'stroke-opacity="0.10" stroke-width="1"/>')
+    ice = cfg['ground'] in ('snow', 'thaw')
+    fill = '#0c2130' if ice else '#071119'
+    edge = '#9dc2da' if ice else '#5d7b8c'
+    op = 0.58 if ice else 0.66
+    shape = ('M-40 508 C 90 495, 240 513, 380 505 C 498 498, 596 502, 654 514 '
+             'C 700 523, 707 536, 688 546 C 596 553, 420 551, 240 553 '
+             'C 100 555, 20 551, -40 547Z')
+    top = ('M-40 508 C 90 495, 240 513, 380 505 C 498 498, 596 502, 654 514 '
+           'C 700 523, 707 536, 688 546')
+    out = ['<path d="%s" fill="%s" opacity="%.2f"/>' % (shape, fill, op),
+           '<path d="%s" fill="none" stroke="%s" stroke-opacity="0.20" '
+           'stroke-width="1.2"/>' % (top, edge)]
+    if ice:
+        out.append('<path d="M40 522 C 200 514, 330 530, 470 522" fill="none" '
+                   'stroke="#cfe4f2" stroke-opacity="0.10" stroke-width="1"/>')
+    else:
+        # a dark pond still catches the moon along one edge
+        out.append('<path d="M300 516 C 420 508, 520 510, 600 518" fill="none" '
+                   'stroke="%s" stroke-opacity="0.28" stroke-width="1.6"/>'
+                   % cfg['moon'][3])
+    return ''.join(out)
 
 
 def snow_bank(stage, cfg):
@@ -723,8 +881,20 @@ def cabin(t, stage, cfg):
     out.append('<ellipse cx="%.0f" cy="%.0f" rx="%.0f" ry="%d" fill="url(#glowWarm)" '
                'opacity="%.2f"/>'
                % (x + w / 2, base + 14, w * 1.35, 34, 0.62 * flick))
-    out.append('<ellipse cx="%.0f" cy="%.0f" rx="%.0f" ry="%d" fill="#04090f" '
-               'opacity="0.55"/>' % (x + w / 2, base + 5, w * 0.82, 9))
+    if stage >= 3:
+        # the cabin blocks the moon: a parallelogram thrown down-left, and a
+        # longer softer one off the roof overhang
+        dx, dy = GROUND_SHADOW
+        for ln, op in ((h * 0.95, 0.42), ((h + ROOF_H) * 1.25, 0.22)):
+            out.append('<path d="M%d %d L%d %d L%.1f %.1f L%.1f %.1fZ" '
+                       'fill="#01050a" opacity="%.2f"/>'
+                       % (x - 6, base, x + w + 6, base,
+                          x + w + 6 + dx * ln, base + dy * ln,
+                          x - 6 + dx * ln, base + dy * ln, op))
+        out.append(contact(x + w / 2, base, w, 0.5))
+    else:
+        out.append('<ellipse cx="%.0f" cy="%.0f" rx="%.0f" ry="%d" fill="#04090f" '
+                   'opacity="0.55"/>' % (x + w / 2, base + 5, w * 0.82, 9))
 
     roof_apex = (x + w / 2, base - h - ROOF_H)
     eave_l = (x - 13, base - h + 2)
@@ -1297,7 +1467,8 @@ def defs(cfg, stage):
 
     d.append('''<linearGradient id="fieldDepth" x1="0" y1="388" x2="0" y2="560"
         gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.045"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.14" stop-color="#ffffff" stop-opacity="0.045"/>
       <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.012"/>
       <stop offset="1" stop-color="#000000" stop-opacity="0.16"/>
     </linearGradient>''')
@@ -1348,7 +1519,7 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(mountain(FAR, BASE, cfg['far'][0], cfg['far'][1], stage,
                         shade_op=0.55, rim_op=0.42, wid=1.4,
                         snow=cfg['snow'] if snow_amt else None,
-                        snowline=206 if cfg['name'] != 'summer' else 226,
+                        snowline=196 if cfg['name'] != 'summer' else 218,
                         fog_op=0.22 if on['depth'] else 0.0, sid='far'))
     out.append(mountain(MID, BASE + 10, cfg['mid'][0], cfg['mid'][1], stage,
                         shade_op=0.68, rim_op=0.26, wid=1.3,
@@ -1360,7 +1531,7 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
                'opacity="%.2f"/>' % (BASE - 130, W, 0.55 if on['depth'] else 0.85))
 
     out.append(treeline(BASE + 10, 12, 30, cfg['tree_far'], cfg, stage,
-                        seed=91, snow=snow_amt * 0.5, lit=1.0))
+                        seed=91, snow=snow_amt * 0.5, lit=1.0, shadows=False))
     out.append(land(stage, cfg))
     out.append(treeline(432, 16, 40, cfg['tree_far'], cfg, stage,
                         seed=205, jitter=5, snow=snow_amt * 0.5, lit=0.8))
@@ -1373,18 +1544,18 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(raven(stage))
     out.append(woodpile(stage, cfg))
     out.append(fence(cfg))
-    out.append(near_band(470, 13, 34, 62, seed=205, cfg=cfg, stage=stage,
-                         jitter=4, snow=0.0, lit=0.7))
-    out.append(near_band(500, 10, 52, 88, seed=143, cfg=cfg, stage=stage,
-                         jitter=6, snow=0.0, lit=0.6))
-    out.append(tree(-14, 524, 344, 138, cfg['tree_near'], cfg, stage,
-                    snow=snow_amt * (0.72 if stage >= 9 else 0.4), seed=7, lit=1.0))
-    out.append(tree(74, 536, 268, 112, cfg['tree_near'], cfg, stage,
-                    snow=snow_amt * (0.62 if stage >= 9 else 0.3), seed=19, lit=0.9))
-    out.append(tree(1436, 532, 316, 132, cfg['tree_near'], cfg, stage,
-                    snow=snow_amt * 0.35, seed=13, lit=0.9))
-    out.append(tree(1348, 544, 262, 108, cfg['tree_near'], cfg, stage,
-                    snow=snow_amt * 0.25, seed=23, lit=0.8))
+    out.append(near_band(474, 10, 40, 68, seed=205, cfg=cfg, stage=stage,
+                         jitter=4, snow=snow_amt * 0.55, lit=0.7))
+    out.append(near_band(506, 8, 58, 94, seed=143, cfg=cfg, stage=stage,
+                         jitter=6, snow=snow_amt * 0.55, lit=0.6))
+    out.append(tree_shadowed(-14, 524, 344, 138, cfg['tree_near'], cfg, stage,
+                             snow=snow_amt * (0.72 if stage >= 9 else 0.4), seed=7, lit=1.0))
+    out.append(tree_shadowed(74, 536, 268, 112, cfg['tree_near'], cfg, stage,
+                             snow=snow_amt * (0.62 if stage >= 9 else 0.3), seed=19, lit=0.9))
+    out.append(tree_shadowed(1436, 532, 316, 132, cfg['tree_near'], cfg, stage,
+                             snow=snow_amt * 0.35, seed=13, lit=0.9))
+    out.append(tree_shadowed(1348, 544, 262, 108, cfg['tree_near'], cfg, stage,
+                             snow=snow_amt * 0.25, seed=23, lit=0.8))
     out.append(near_band(556, 6, 66, 104, seed=311, cfg=cfg, stage=stage,
                          jitter=5, snow=0.0, lit=0.5))
 
@@ -1422,11 +1593,13 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(type_block(view_x, view_w))
 
     head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
-            'viewBox="%d 0 %d %d" role="img" aria-labelledby="t d">\n'
+            'viewBox="%d 0 %d %d" role="img" aria-labelledby="t d" '
+            'data-iteration="%d" data-season="%s" data-view="%d:%d">\n'
             '  <title id="t">Owen - a cabin in a %s clearing</title>\n'
             '  <desc id="d">A moonlit clearing: an engraved mountain range, a pine '
             'forest and a log cabin with warm lit windows. %s</desc>\n'
-            % (width, height, view_x, view_w, height, season,
+            % (width, height, view_x, view_w, height, stage, season, view_x, view_w,
+               season,
                'Snow falls, chimney smoke drifts, and the stars turn.' if snow_amt
                else 'Smoke drifts off the chimney and the stars turn.'))
     return head + ''.join(out) + '\n</svg>\n'
@@ -1452,6 +1625,16 @@ def raven(stage):
             '</g>'
             % (x, y, x + 25, y - 7, x + 28, y - 7,
                x + 21, y + 2, x + 4, y + 1, x + 26.5, y - 7.6))
+
+
+def tree_shadowed(x, base, height, width, fill, cfg, stage, snow=0.0, seed=0,
+                  lit=0.0):
+    """A single near tree with its cast shadow behind it."""
+    lead = ''
+    if stage >= 3:
+        lead = ground_shadow(x, base, width, height, 0.24) + contact(x, base, width)
+    return lead + tree(x, base, height, width, fill, cfg, stage,
+                       snow=snow, seed=seed, lit=lit)
 
 
 def foreground_drift(cfg):
@@ -1512,11 +1695,26 @@ def main():
     svg = build(0.0, args.iteration, season, args.width, H,
                 int(vx), int(vw) if vw else None)
     if args.check:
-        cur = open(args.out, encoding='utf-8').read() if os.path.exists(args.out) else None
-        if cur != svg:
-            print('%s is stale' % os.path.basename(args.out))
+        if not os.path.exists(args.out):
+            print('%s is missing' % os.path.basename(args.out))
             sys.exit(1)
-        print('%s is current' % os.path.basename(args.out))
+        cur = open(args.out, encoding='utf-8').read()
+        # The committed file says which iteration and season made it. Regenerate
+        # for *that*, not for the CLI defaults - otherwise shipping an autumn or
+        # a mobile hero would fail the check that is supposed to validate it.
+        want_stage, want_season = args.iteration, season
+        m = re.search(r'data-iteration="(\d+)" data-season="([a-z]+)" data-view="(\d+):(\d+)"', cur)
+        if m:
+            want_stage, want_season = int(m.group(1)), m.group(2)
+            vx, vw = int(m.group(3)), int(m.group(4))
+        rebuilt = build(0.0, want_stage, want_season, args.width, H, vx, vw)
+        if cur != rebuilt:
+            print('%s is stale (committed: iteration %d %s %dx%d)'
+                  % (os.path.basename(args.out), want_stage, want_season,
+                     args.width, H))
+            sys.exit(1)
+        print('%s is current (iteration %d, %s)'
+              % (os.path.basename(args.out), want_stage, want_season))
         return
     out_dir = os.path.dirname(args.out)
     if out_dir:                       # a bare filename has no directory
