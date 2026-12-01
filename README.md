@@ -21,7 +21,8 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./assets/hero.svg">
-  <img src="./assets/hero.svg" width="100%" alt="THEROCKSSS — Owen builds agent-ready tools in human–agent pairs. A terminal window holds a dotted THEROCKSSS wordmark, a prompt line, a numbered identity block (01 NAME Owen, 02 SHIPS agent-ready tools, 03 CREW Hermes Agent · Claude Code · Codex) and an engraved raven filling the right side.">
+  <source type="image/webp" srcset="./assets/hero.webp">
+  <img src="./assets/hero.svg" width="100%" alt="THEROCKSSS — Owen builds agent-ready tools in human–agent pairs. A terminal window holds a dotted THEROCKSSS wordmark, a prompt line, a numbered identity block (01 NAME Owen, 02 SHIPS agent-ready tools, 03 CREW Hermes Agent · Claude Code · Codex) and an engraved raven filling the right side. The shell cursor blinks, a light band sweeps the wordmark, and the raven's eye pulses.">
 </picture>
 
 <p>

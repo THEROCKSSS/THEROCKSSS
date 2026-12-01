@@ -11,13 +11,17 @@ https://github.com/THEROCKSSS.
 ## Layout
 
 - `README.md` — the profile (production; renders publicly)
-- `assets/hero.svg` — **generated** by `scripts/generate_hero.py`: a terminal window with a
-  dot-matrix `THEROCKSSS` wordmark, a numbered identity block, and an engraved raven.
-  Palette: bg `#0d1117`, accent `#1f6feb`, bright `#58a6ff`, ink `#e6edf3`, dim `#8b949e`.
+- `assets/hero.webp` — **generated**, 1600×760, 60 frames @ 15 fps, 4 s seamless loop,
+  ~143 KB. This is what the README serves (animated).
+- `assets/hero.svg` — **generated**, same art: the `prefers-reduced-motion` fallback and the
+  source the WebP frames are rasterised from. An SVG in `<img>` does not animate (secure
+  static mode) — the WebP is the only thing that moves on GitHub.
 - `assets/quote-banner.svg` — hand-made closer (pull quote, "by Owen")
 - `assets/awesome-jev.svg` — hand-made catalog illustration
 - `assets/stats.svg` + `assets/stats.json` — **generated** daily by `scripts/generate_stats.py`
-- `scripts/generate_hero.py` — hero generator (stdlib, deterministic, offline, `--check`)
+- `scripts/generate_hero.py` — hero generator (stdlib, deterministic, offline, `--check`,
+  `--frames`)
+- `scripts/build_hero_webp.py` — frames → PNG via headless Chrome → `hero.webp` via ffmpeg
 - `scripts/generate_stats.py` — stats card from public GitHub data (stdlib only)
 - `scripts/generate_repos.py` — recent-repository table between the RECENT-REPOS markers
 - `scripts/selftest.py` — asset/README/freshness checks; `--embeds` checks third-party URLs
@@ -37,6 +41,16 @@ Retired in the 2026-12-01 redesign: `assets/banner.svg` and `assets/footer.svg` 
 3. Commit + push to `main` (profile renders from the default branch only).
 
 Stats self-refresh daily. Manual refresh: `gh workflow run stats.yml -R THEROCKSSS/THEROCKSSS`
+
+## Animation
+
+Loop is 4.0 s: the shell cursor blinks (1 s duty cycle, two of them), the raven's eye and
+halo pulse (4 s), and a light band sweeps the dot wordmark left→right (4 s). No intro
+sequence — every period divides the loop, so it repeats without a jump cut.
+
+Rendered by `build_hero_webp.py`: 60 SVG frames → headless Chrome screenshots → ffmpeg
+`libwebp_anim` at q82. Verified in a real browser by screenshotting the `<img>` five times
+and comparing hashes — distinct frames, so it moves.
 
 ## Hero design notes
 

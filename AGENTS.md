@@ -6,16 +6,22 @@ https://github.com/THEROCKSSS — treat it as production.
 ## Rules
 
 - **Never hand-edit generated files.** `assets/hero.svg` comes from
-  `scripts/generate_hero.py`; `assets/stats.svg` and `assets/stats.json` come from
+  `scripts/generate_hero.py` and `assets/hero.webp` from `scripts/build_hero_webp.py`; `assets/stats.svg` and `assets/stats.json` come from
   `scripts/generate_stats.py` (daily via `.github/workflows/stats.yml`). The recent-repository
   table between `<!-- RECENT-REPOS:BEGIN -->` and `<!-- RECENT-REPOS:END -->` comes from
   `scripts/generate_repos.py`. CI fails if the hero no longer matches its generator
   (`python3 scripts/generate_hero.py --check`).
 - **`assets/quote-banner.svg` and `assets/awesome-jev.svg` are hand-made.** Edit carefully;
   keep the palette (bg `#0d1117`, accent `#1f6feb`, bright `#58a6ff`, ink `#e6edf3`, dim `#8b949e`).
-- **The hero is deterministic and offline.** No fonts, no network, no raster — every mark is
-  a circle, line or path, so it stays sharp at any width. If you change the art, change the
-  generator and regenerate; never patch the SVG by hand.
+- **The hero ships twice, on purpose.** `hero.webp` is the animated one the README serves;
+  `hero.svg` is the `prefers-reduced-motion` fallback *and* the frame source. An SVG inside
+  `<img>` renders in secure static mode, so CSS animation inside it never runs — do not
+  "simplify" the WebP away and expect the SVG to animate. Verified: inline the SVG and
+  `getAnimations()` reports 14 running animations; load it as `<img>` and the pixels never
+  change.
+- **The SVG is deterministic and offline.** No fonts baked in, no network, no raster — every
+  mark is a circle, line or path. Rebuild, never patch by hand: `generate_hero.py` for the
+  SVG, `build_hero_webp.py` for the WebP (needs Chrome + ffmpeg with libwebp_anim).
 - **Embeds must be verified before adding.** Run `python3 scripts/selftest.py --embeds --strict`.
   Known-broken-for-everyone (do not re-add until they recover): ghstats.dev (500 as of
   2026-12-01), github-readme-stats (deploy paused), profile-trophy (402), readme-activity-graph (402).
@@ -32,6 +38,8 @@ https://github.com/THEROCKSSS — treat it as production.
 |---|---|
 | `python3 scripts/generate_hero.py` | Rebuild `assets/hero.svg` from source |
 | `python3 scripts/generate_hero.py --check` | Fail if `assets/hero.svg` is stale |
+| `python3 scripts/generate_hero.py --frames DIR` | Write animation frames as SVG |
+| `python3 scripts/build_hero_webp.py` | Frames → PNG (Chrome) → `assets/hero.webp` |
 | `python3 scripts/generate_stats.py` | Regenerate the stats card (token optional: `GITHUB_TOKEN=$(gh auth token)`) |
 | `python3 scripts/generate_repos.py` | Refresh the recent-repositories table from GitHub metadata |
 | `python3 scripts/selftest.py` | Assets exist, XML valid, README refs resolve, stats fresh |
