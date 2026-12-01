@@ -56,4 +56,8 @@ https://github.com/THEROCKSSS — treat it as production.
 
 Pull requests here are reviewed by the lab's own **Mira** bot before a human reads them. It runs
 on the essentials VM, reads the PR diff, and comments — it never merges, pushes, or closes.
-Ask it for a re-review by name only if a human has already read the change.
+
+It is wired the proper way: a **GitHub App** (`mira-review-bot-by-therocksss`) delivers
+`pull_request` events to Mira's `/github/webhook` through a path-scoped Tailscale Funnel, so
+reviews start from GitHub's own event, not from a poller. The private key and the webhook
+secret live on the VM (`.env` + `github-app.pem`, both `600`); nothing secret is in this repo.
