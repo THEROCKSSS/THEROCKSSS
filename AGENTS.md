@@ -28,9 +28,11 @@ https://github.com/THEROCKSSS — treat it as production.
   2026-12-01), github-readme-stats (deploy paused), profile-trophy (402), readme-activity-graph (402).
 - **GitHub camo caches README images** — the stats card may lag a few hours behind the repo.
   That is normal.
-- **Profile-only edits may go straight to `main`** — the profile README renders only from the
-  default branch, so a wording or asset fix doesn't need a round trip. Anything that changes
-  behaviour, CI, or tooling goes through a pull request.
+- **Nothing is pushed straight to `main`.** Every change — a typo, an asset, a workflow — goes
+  through a pull request, and the branch is protected to enforce it. The profile renders from the
+  default branch, so a merge *is* the publish step; that is exactly why it gets reviewed first.
+  The one exception is the daily stats refresh, which commits from GitHub Actions under a ruleset
+  bypass.
 - **No credentials, no personal email** anywhere in this repo. Public attribution name is
   **Owen** ("by Owen").
 
