@@ -1,4 +1,5 @@
 import datetime
+import hashlib
 import os
 import sys
 import unittest
@@ -11,11 +12,30 @@ import generate_scene as gs  # noqa: E402
 import scene_v1  # noqa: E402
 
 
+# sha256 of iteration 1's output. The t=0 digest is the shipped assets/scene.svg
+# from commit b3b6d08 - the art that was live on the profile before the ladder.
+FROZEN_SHA = {
+    0.0: "efff27af0d6c25ce7169a9666c729c4451d5c3528202d0c33e5c18e6045a8648",
+    2.4: "5276b388724931683ea2b14a593e0ac6ce38fa5099a5f5fcf74c4e6503e72b75",
+}
+
 class LadderTests(unittest.TestCase):
-    def test_iteration_1_is_the_frozen_original(self):
-        """The ladder has to start where the scene shipped, byte for byte."""
-        for t in (0.0, 1.2, 3.3):
-            self.assertEqual(gs.build(t, 1), scene_v1.build(t))
+    def test_iteration_1_is_the_scene_that_shipped(self):
+        """A hash, not a call.
+
+        Comparing ``generate_scene.build(t, 1)`` to ``scene_v1.build(t)`` is a
+        tautology - stage 1 *is* ``return build_v1(...)`` - so it could never
+        fail and guarded nothing. These digests are the real anchor: the t=0
+        one is the sha256 of the ``assets/scene.svg`` that was live on
+        github.com/THEROCKSSS before the ladder existed (commit b3b6d08).
+        Any edit to scene_v1.py breaks it.
+        """
+        for t, want in FROZEN_SHA.items():
+            got = hashlib.sha256(gs.build(t, 1).encode("utf-8")).hexdigest()
+            self.assertEqual(got, want,
+                             "scene_v1.build() changed at t=%s - iteration 1 is "
+                             "frozen, edit generate_scene.py instead" % t)
+        self.assertEqual(len(gs.build(0.0, 1)), 162767)
 
     def test_every_iteration_builds_and_parses(self):
         for stage in range(1, 11):

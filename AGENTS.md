@@ -16,8 +16,9 @@ https://github.com/THEROCKSSS — treat it as production.
 - **The hero is a ladder, not a one-off.** `scripts/scene_v1.py` is the *frozen* first
   iteration and must never be edited; `generate_scene.py --iteration N` reproduces the scene
   after N rounds of work, and iteration 10 is the shipped default. The other nine exist so the
-  build-up is reproducible and reviewable — `tests/test_generate_scene.py` asserts iteration 1
-  is byte-identical to the frozen generator.
+  build-up is reproducible and reviewable — `tests/test_generate_scene.py` pins iteration 1 to
+  a sha256 of the art that shipped (the same digest as `assets/scene.svg` at b3b6d08), so an
+  edit to the frozen module fails the build.
 - **Seasons are a parameter, not a fork.** `--season spring|summer|autumn|winter` (or `auto`,
   which reads today's date). Only iteration 9 and up knows what a season is; below that the
   scene is winter whatever you pass. The README serves winter; the other three live in
