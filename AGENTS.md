@@ -51,3 +51,9 @@ https://github.com/THEROCKSSS — treat it as production.
 
 - Maintain `HANDOFF.md` with state + evidence — work must resume after interruption.
 - `README.md` is the deliverable; everything else exists to keep it accurate.
+
+## Review
+
+Pull requests here are reviewed by the lab's own **Mira** bot before a human reads them. It runs
+on the essentials VM, reads the PR diff, and comments — it never merges, pushes, or closes.
+Ask it for a re-review by name only if a human has already read the change.
