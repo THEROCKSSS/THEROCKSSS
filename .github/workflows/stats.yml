@@ -55,7 +55,12 @@ jobs:
           fi
           git commit -m "chore: refresh stats card"
           git push --force origin chore/stats
-          existing=$(gh pr list --head chore/stats --state open --json number --jq '.[0].number')
+          # `.[0].number` on an empty list prints nothing, but be explicit so a future
+          # jq change cannot turn this into `null` and silently skip the create branch.
+          existing=$(gh pr list --head chore/stats --state open --json number --jq '.[0].number // empty')
+          case "$existing" in
+            ''|null) existing='' ;;
+          esac
           if [ -n "$existing" ]; then
             echo "updated the open PR (#$existing)"
           else

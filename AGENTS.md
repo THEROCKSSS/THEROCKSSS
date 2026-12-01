@@ -31,8 +31,9 @@ https://github.com/THEROCKSSS — treat it as production.
 - **Nothing is pushed straight to `main`.** Every change — a typo, an asset, a workflow — goes
   through a pull request, and the branch is protected to enforce it. The profile renders from the
   default branch, so a merge *is* the publish step; that is exactly why it gets reviewed first.
-  The one exception is the daily stats refresh, which commits from GitHub Actions under a ruleset
-  bypass.
+  There is no bypass actor on the ruleset — not for the owner's token, not for Actions — so the
+  daily stats refresh publishes to a `chore/stats` branch and keeps one pull request open instead
+  of committing.
 - **No credentials, no personal email** anywhere in this repo. Public attribution name is
   **Owen** ("by Owen").
 
