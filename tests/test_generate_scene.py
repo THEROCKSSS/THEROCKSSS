@@ -1,0 +1,103 @@
+import datetime
+import os
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+
+import generate_scene as gs  # noqa: E402
+import scene_v1  # noqa: E402
+
+
+class LadderTests(unittest.TestCase):
+    def test_iteration_1_is_the_frozen_original(self):
+        """The ladder has to start where the scene shipped, byte for byte."""
+        for t in (0.0, 1.2, 3.3):
+            self.assertEqual(gs.build(t, 1), scene_v1.build(t))
+
+    def test_every_iteration_builds_and_parses(self):
+        for stage in range(1, 11):
+            svg = gs.build(0.0, stage, "winter")
+            ET.fromstring(svg)
+            self.assertIn('aria-labelledby="t d"', svg)
+            self.assertIn("<title id=\"t\">", svg)
+            self.assertIn('<desc id="d">', svg)
+
+    def test_each_iteration_adds_something(self):
+        """Iteration N must not be iteration N-1 with a different caption."""
+        seen = {}
+        for stage in range(2, 11):
+            svg = gs.build(0.0, stage, "winter")
+            self.assertNotEqual(svg, gs.build(0.0, stage - 1, "winter"),
+                                "iteration %d changed nothing" % stage)
+            seen[stage] = len(svg)
+        self.assertEqual(len(set(seen.values())), len(seen))
+
+    def test_stage_notes_cover_the_ladder(self):
+        numbers = [n for n, _, _ in gs.STAGE_NOTES]
+        self.assertEqual(numbers, list(range(1, 11)))
+        self.assertTrue(all(note for _, _, note in gs.STAGE_NOTES))
+
+    def test_build_is_deterministic(self):
+        for stage in (1, 5, 10):
+            for season in gs.SEASON_ORDER:
+                a = gs.build(2.4, stage, season)
+                b = gs.build(2.4, stage, season)
+                self.assertEqual(a, b)
+
+
+class LoopTests(unittest.TestCase):
+    def test_loop_closes_from_the_weather_pass_on(self):
+        """Every animated period divides LOOP, so t=LOOP must equal t=0."""
+        for stage in (7, 8, 9, 10):
+            for season in gs.SEASON_ORDER:
+                self.assertEqual(gs.build(0.0, stage, season),
+                                 gs.build(gs.LOOP, stage, season),
+                                 "loop does not close at iteration %d/%s"
+                                 % (stage, season))
+
+    def test_early_iterations_inherit_the_original_loose_loop(self):
+        """Iteration 1 shipped with per-flake speeds of 0.8-1.2x, so its snow
+        teleported at the loop point. That is the bug the weather pass fixes -
+        keep it visible here rather than pretending the loop was always clean."""
+        self.assertNotEqual(gs.build(0.0, 6), gs.build(gs.LOOP, 6))
+        self.assertNotEqual(gs.build(0.0, 1), gs.build(gs.LOOP, 1))
+
+    def test_frame_count_matches_the_documented_duration(self):
+        self.assertEqual(int(round(gs.LOOP * 12.5)), 60)
+
+
+class SeasonTests(unittest.TestCase):
+    def test_every_season_builds_and_differs(self):
+        seen = set()
+        for season in gs.SEASON_ORDER:
+            svg = gs.build(0.0, 10, season)
+            ET.fromstring(svg)
+            self.assertIn(season, svg)
+            seen.add(svg)
+        self.assertEqual(len(seen), 4, "two seasons render identically")
+
+    def test_seasons_do_not_exist_before_iteration_9(self):
+        """Below the season pass the scene is winter whatever you ask for."""
+        self.assertEqual(gs.build(0.0, 8, "autumn"), gs.build(0.0, 8, "winter"))
+
+    def test_month_mapping(self):
+        cases = {1: "winter", 3: "spring", 6: "summer", 9: "autumn", 12: "winter"}
+        for month, expected in cases.items():
+            self.assertEqual(gs.season_for(datetime.date(2026, month, 15)), expected)
+
+
+class CropTests(unittest.TestCase):
+    def test_mobile_crop_keeps_the_design_space(self):
+        wide = gs.build(0.0, 10, "winter", 1440, 560)
+        narrow = gs.build(0.0, 10, "winter", 880, 560, 460, 880)
+        ET.fromstring(narrow)
+        self.assertIn('viewBox="460 0 880 560"', narrow)
+        self.assertIn('width="880"', narrow)
+        self.assertNotEqual(wide, narrow)
+
+
+if __name__ == "__main__":
+    unittest.main()
