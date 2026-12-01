@@ -50,7 +50,9 @@ def check_assets():
                 print(f"  ok: {name} (valid JSON)")
             except Exception as e:
                 note("FAIL", f"{name} invalid JSON: {e}")
-    for required in ("hero.svg", "hero.webp", "quote-banner.svg", "awesome-jev.svg", "stats.svg", "stats.json"):
+    for required in ("scene.svg", "scene.png", "scene.webp", "scene-mobile.png",
+                     "scene-mobile.webp", "quote-banner.svg", "awesome-jev.svg",
+                     "stats.svg", "stats.json"):
         if not os.path.exists(os.path.join(ASSETS, required)):
             note("FAIL", f"assets/{required} missing")
 
@@ -65,6 +67,12 @@ def check_readme():
     else:
         print("  ok: attribution present")
     rel = set(re.findall(r'(?:src|href)="([^"#][^"]*)"', text))
+    # <picture> srcset entries are local assets too — the four-source hero is easy to break
+    for srcset in re.findall(r'srcset="([^"]+)"', text):
+        for part in srcset.split(","):
+            url = part.strip().split(" ")[0]
+            if url and not url.startswith(("http://", "https://", "data:")):
+                rel.add(url)
     for ref in sorted(rel):
         if ref.startswith(("http://", "https://", "mailto:")):
             continue
