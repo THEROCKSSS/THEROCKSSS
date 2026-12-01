@@ -1,4 +1,4 @@
-<!-- Keep it short. The bot reads this too. -->
+<!-- Keep it short. The review bot reads this body as context, so say plainly what changed. -->
 
 ## What changed
 
