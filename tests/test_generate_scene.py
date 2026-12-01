@@ -99,5 +99,25 @@ class CropTests(unittest.TestCase):
         self.assertNotEqual(wide, narrow)
 
 
+class CliTests(unittest.TestCase):
+    def test_bare_out_filename_does_not_crash(self):
+        """`--out scene.svg` has an empty dirname; os.makedirs('') raises."""
+        import subprocess
+        import tempfile
+        script = os.path.join(ROOT, "scripts", "generate_scene.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([sys.executable, script, "--out", "bare.svg"],
+                               cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-400:])
+            written = os.path.join(tmp, "bare.svg")
+            self.assertTrue(os.path.exists(written), "no file written")
+            ET.parse(written)
+
+    def test_init_is_not_imported_by_the_frozen_module(self):
+        """scene_v1 is a library: its CLI would be a second copy of the same bug."""
+        self.assertFalse(hasattr(scene_v1, "main"),
+                         "scene_v1 should have no main(); use generate_scene.py")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1515,7 +1515,9 @@ def main():
             sys.exit(1)
         print('%s is current' % os.path.basename(args.out))
         return
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    out_dir = os.path.dirname(args.out)
+    if out_dir:                       # a bare filename has no directory
+        os.makedirs(out_dir, exist_ok=True)
     open(args.out, 'w', encoding='utf-8', newline='\n').write(svg)
     print('wrote %s (%d bytes, iteration %d, %s)'
           % (os.path.basename(args.out), len(svg), args.iteration, season))

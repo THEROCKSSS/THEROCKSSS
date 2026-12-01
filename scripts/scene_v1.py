@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 '''
-Generate the profile's landscape hero - a night clearing with a cabin.
+Iteration 1 of the profile hero - the scene exactly as it shipped.
 
-Deterministic, stdlib only. Emits one SVG (static) or a frame sequence with the
-animation state baked in, which build_webp.py then rasterises and encodes.
+FROZEN. This module exists so the ladder in generate_scene.py can be compared
+against the original art byte for byte (see tests/test_generate_scene.py); its
+`build()` must never change. There is no CLI here on purpose - use
+`python3 scripts/generate_scene.py --iteration 1` for that.
 
-    python3 scripts/generate_scene.py                      # assets/scene.svg
-    python3 scripts/generate_scene.py --frames DIR --fps 12.5
-    python3 scripts/generate_scene.py --width 880 --view 560:880 --out ...
+    from scene_v1 import build
+    svg = build(t=0.0, width=1440, height=560)
 
-The animation loops at 4.8 s: every period divides it (snow 4.8, smoke 4.8,
-stars 1.2 / 1.6 / 2.4 / 4.8, window 1.2), so the WebP repeats without a cut.
+Deterministic, stdlib only, offline.
 '''
 
-import argparse
 import math
 import os
 import random
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'assets', 'scene.svg')
@@ -441,45 +439,3 @@ def build(t=0.0, width=W, height=H, view_x=0, view_w=None):
   {type_block(view_x, view_w)}
 </svg>
 '''
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--frames', metavar='DIR')
-    ap.add_argument('--fps', type=float, default=12.5)
-    ap.add_argument('--width', type=int, default=W)
-    ap.add_argument('--height', type=int, default=H)
-    ap.add_argument('--view', help='crop as X:WIDTH in design space')
-    ap.add_argument('--out', default=OUT)
-    ap.add_argument('--check', action='store_true')
-    args = ap.parse_args()
-
-    vx, vw = 0, None
-    if args.view:
-        a, b = args.view.split(':')
-        vx, vw = float(a), float(b)
-
-    if args.frames:
-        os.makedirs(args.frames, exist_ok=True)
-        n = int(round(LOOP * args.fps))
-        for i in range(n):
-            svg = build(i * LOOP / n, args.width, args.height, int(vx), int(vw) if vw else None)
-            open(os.path.join(args.frames, 'f%04d.svg' % i), 'w', encoding='utf-8', newline='\n').write(svg)
-        print('wrote %d frames to %s' % (n, args.frames))
-        return
-
-    svg = build(0.0, args.width, args.height, int(vx), int(vw) if vw else None)
-    if args.check:
-        cur = open(args.out, encoding='utf-8').read() if os.path.exists(args.out) else None
-        if cur != svg:
-            print('%s is stale' % os.path.basename(args.out))
-            sys.exit(1)
-        print('%s is current' % os.path.basename(args.out))
-        return
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    open(args.out, 'w', encoding='utf-8', newline='\n').write(svg)
-    print('wrote %s (%d bytes)' % (os.path.basename(args.out), len(svg)))
-
-
-if __name__ == '__main__':
-    main()
