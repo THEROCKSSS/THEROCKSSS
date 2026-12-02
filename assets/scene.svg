@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img" aria-labelledby="t d" data-iteration="10" data-season="winter" data-view="0:1440">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img" aria-labelledby="t d" data-iteration="10" data-season="winter" data-view="0:1440" data-theme="classic" data-no-santa="0">
   <title id="t">Owen - a cabin in a winter clearing</title>
   <desc id="d">A moonlit clearing: an engraved mountain range, a pine forest and a log cabin with warm lit windows. Snow falls, chimney smoke drifts, and the stars turn.</desc>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">

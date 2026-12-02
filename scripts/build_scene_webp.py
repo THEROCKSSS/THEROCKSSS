@@ -254,7 +254,8 @@ def main():
     args = ap.parse_args()
 
     chrome = find_chrome(args.chrome)
-    only = args.only or ["desktop", "mobile", "seasons", "iterations", "reel"]
+    only = args.only or ["desktop", "mobile", "christmas", "christmas-mobile",
+                         "seasons", "iterations", "reel"]
 
     for name in ("desktop", "mobile", "christmas", "christmas-mobile"):
         if name in only:
@@ -272,6 +273,19 @@ def main():
     if "reel" in only:
         print("reel:")
         build_reel(args.quality)
+
+    # the page backdrop: same scene with Santa removed, so he is not drawn twice
+    if "christmas" in only:
+        bg_svg = os.path.join(ROOT, "frames", "christmas-bg", "bg.svg")
+        os.makedirs(os.path.dirname(bg_svg), exist_ok=True)
+        gen_svg(bg_svg, ["--theme", "christmas", "--no-santa",
+                         "--iteration", "10", "--season", "winter"])
+        bg_png = os.path.join(ROOT, "assets", "christmas-bg.png")
+        raw = bg_png + ".raw.png"
+        rasterise(chrome, bg_svg, raw, 1440, 560)
+        palette_png(raw, bg_png + ".tmp.png")   # palette_png replaces its source
+        os.replace(raw, bg_png)
+        print("  christmas-bg.png %.0f KB" % (os.path.getsize(bg_png) / 1024))
 
     # the static SVG the README links to as its reduced-motion source
     run([sys.executable, GEN, "--iteration", "10", "--season", args.hero_season,

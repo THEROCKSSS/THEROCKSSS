@@ -252,19 +252,6 @@ BRIGHT = 46
 MILKY = 320
 
 
-_PEAK = {}
-
-
-def _range_peak(r):
-    """The range's own maximum, so the tallest crest maps to exactly 1.0."""
-    key = (r['seed'], r.get('oct', 5), r['freq'], r.get('pers', 0.52))
-    if key not in _PEAK:
-        _PEAK[key] = max(ridge_noise(x, r['seed'], r.get('oct', 5), r['freq'],
-                                     r.get('pers', 0.52))
-                         for x in range(0, W + 1, 2)) or 1.0
-    return _PEAK[key]
-
-
 def y_at(x, r):
     """Silhouette height of a range at x (screen y).
 
@@ -1803,7 +1790,6 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
     out.append(path_worn(stage, cfg))
 
     if theme == 'christmas':
-        out.append(snow_bank(stage, cfg))
         out.append(xmas_tree(t, cfg, CABIN_X - 176, CABIN_BASE + 6, 128))
     out.append(cabin(t, stage, cfg))
     if theme == 'christmas':
@@ -1866,12 +1852,13 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
 
     head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
             'viewBox="%d 0 %d %d" role="img" aria-labelledby="t d" '
-            'data-iteration="%d" data-season="%s" data-view="%d:%d">\n'
+            'data-iteration="%d" data-season="%s" data-view="%d:%d" '
+            'data-theme="%s" data-no-santa="%d">\n'
             '  <title id="t">Owen - a cabin in a %s clearing</title>\n'
             '  <desc id="d">A moonlit clearing: an engraved mountain range, a pine '
             'forest and a log cabin with warm lit windows. %s</desc>\n'
             % (width, height, view_x, view_w, height, stage, season, view_x, view_w,
-               season,
+               theme, 1 if no_santa else 0, season,
                'Snow falls, chimney smoke drifts, and the stars turn.' if snow_amt
                else 'Smoke drifts off the chimney and the stars turn.'))
     return head + ''.join(out) + '\n</svg>\n'
@@ -1978,10 +1965,15 @@ def main():
         # for *that*, not for the CLI defaults - otherwise shipping an autumn or
         # a mobile hero would fail the check that is supposed to validate it.
         want_stage, want_season = args.iteration, season
-        m = re.search(r'data-iteration="(\d+)" data-season="([a-z]+)" data-view="(\d+):(\d+)"', cur)
+        m = re.search(r'data-iteration="(\d+)" data-season="([a-z]+)" '
+                      r'data-view="(\d+):(\d+)" data-theme="([a-z]+)" '
+                      r'data-no-santa="([01])"', cur)
+        want_theme, want_no_santa = args.theme, args.no_santa
         if m:
             want_stage, want_season = int(m.group(1)), m.group(2)
             vx, vw = int(m.group(3)), int(m.group(4))
+            want_theme = m.group(5)
+            want_no_santa = m.group(6) == "1"
             if not 1 <= want_stage <= len(STAGE_NOTES) or want_season not in SEASON_ORDER:
                 # a stamp the generator cannot produce is a corrupt file, not a
                 # crash: nobody wants a KeyError traceback out of a lint check
@@ -1989,14 +1981,15 @@ def main():
                       '(iteration %d, season %r)'
                       % (os.path.basename(args.out), want_stage, want_season))
                 sys.exit(1)
-        rebuilt = build(0.0, want_stage, want_season, args.width, H, vx, vw)
+        rebuilt = build(0.0, want_stage, want_season, args.width, H, vx, vw,
+                        want_theme, want_no_santa)
         if cur != rebuilt:
             print('%s is stale (committed: iteration %d %s %dx%d)'
                   % (os.path.basename(args.out), want_stage, want_season,
                      args.width, H))
             sys.exit(1)
-        print('%s is current (iteration %d, %s)'
-              % (os.path.basename(args.out), want_stage, want_season))
+        print('%s is current (iteration %d, %s, %s)'
+              % (os.path.basename(args.out), want_stage, want_season, want_theme))
         return
     out_dir = os.path.dirname(args.out)
     if out_dir:                       # a bare filename has no directory

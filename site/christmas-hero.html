@@ -128,29 +128,29 @@
     </defs>
 
     <!-- ---------- chimney: glow, puff, sparks (in front of the roof) ------- -->
-    <ellipse class="anim" style="animation-name:glow" cx="1077" cy="302" rx="72" ry="34"
-             fill="url(#gGlow)"/>
-    <g class="anim" style="animation-name:puff">
+    <ellipse class="anim hidden-when-still" style="animation-name:glow" cx="1077" cy="302" rx="72" ry="34"
+             fill="url(#gGlow)" opacity="0"/>
+    <g class="anim hidden-when-still" style="animation-name:puff">
       <circle cx="1066" cy="296" r="9"  fill="#a8bccd" opacity="0.5"/>
       <circle cx="1086" cy="292" r="11" fill="#a8bccd" opacity="0.42"/>
       <circle cx="1077" cy="284" r="13" fill="#bccbdb" opacity="0.32"/>
     </g>
-    <g class="anim" style="animation-name:glow">
+    <g class="anim hidden-when-still" style="animation-name:glow">
       <circle cx="1062" cy="292" r="2" fill="url(#gSpark)"/>
       <circle cx="1092" cy="288" r="1.8" fill="url(#gSpark)"/>
       <circle cx="1077" cy="280" r="2.2" fill="url(#gSpark)"/>
     </g>
     <g>
-      <circle class="anim" style="animation-name:spark;--dx:-16px;--dy:-30px"
+      <circle class="anim hidden-when-still" style="animation-name:spark;--dx:-16px;--dy:-30px"
               cx="1071" cy="298" r="1.7" fill="#ffe9a8"/>
-      <circle class="anim" style="animation-name:spark;--dx:14px;--dy:-36px;animation-delay:-.1s"
+      <circle class="anim hidden-when-still" style="animation-name:spark;--dx:14px;--dy:-36px;animation-delay:-.1s"
               cx="1081" cy="298" r="1.4" fill="#ffd166"/>
-      <circle class="anim" style="animation-name:spark;--dx:-6px;--dy:-46px;animation-delay:-.2s"
+      <circle class="anim hidden-when-still" style="animation-name:spark;--dx:-6px;--dy:-46px;animation-delay:-.2s"
               cx="1077" cy="296" r="1.9" fill="#fff3c4"/>
     </g>
 
     <!-- ---------- the present: falls into the chimney mouth --------------- -->
-    <g class="anim" style="animation-name:gift">
+    <g class="anim hidden-when-still" style="animation-name:gift">
       <rect x="-11" y="-9" width="22" height="18" rx="1.5" fill="#c0392b"/>
       <path d="M-11 -2 h22 M0 -9 v18" stroke="#e8b64c" stroke-width="2.6"/>
       <path d="M0 -9 q-7 -7 -11 -1 q4 4 11 1 q7 -3 11 1 q-4 5 -11 -1Z" fill="#e8b64c"/>
@@ -158,9 +158,9 @@
     </g>
 
     <!-- ---------- Santa, sleigh, team ------------------------------------- -->
-    <g class="anim" style="animation-name:fly">
+    <g class="anim hidden-when-still" style="animation-name:fly">
       <!-- sparkle trail -->
-      <g class="anim" style="animation-name:trail">
+      <g class="anim hidden-when-still" style="animation-name:trail">
         <path d="M-26 4 L-150 10 L-150 15 L-26 9Z" fill="url(#gTrail)" opacity="0.6"/>
         <circle cx="-60" cy="7" r="1.6" fill="#fff0d0"/>
         <circle cx="-84" cy="10" r="1.2" fill="#fff0d0"/>
