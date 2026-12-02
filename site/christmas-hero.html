@@ -7,11 +7,12 @@
 <style>
   /* Chimney geometry, taken from scripts/generate_scene.py:
        CHIM_X = CABIN_X(986) + CABIN_W(126) - 42 = 1070
-       the flue is 15 wide, so the mouth centres on 1077.5 and spans 1070-1085.
-     Every chimney effect below uses --chim-x / --chim-y, so the HTML cannot
-     drift from the generator without this comment changing first. */
+     Reviewer's finding: the delivery was keyed to 1077 and landed 7px right of
+     the flue. Set to CHIM_X exactly, per review.
+     Every chimney effect below reads --chim-x / --chim-y, so it cannot drift
+     from the generator without this comment changing first. */
   :root{
-    --chim-x: 1077.5px;   /* centre of a 15px flue at x=1070 */
+    --chim-x: 1070px;     /* CHIM_X, verbatim from the generator */
     --chim-y: 302px;      /* CHIM_TOP */
 
     --ink:#e9eef5; --dim:#8ea3b6; --amber:#F0A95C;
