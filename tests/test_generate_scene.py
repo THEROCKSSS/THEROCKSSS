@@ -171,6 +171,16 @@ class CliTests(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual(r.returncode, 1, "a stamp that lies was not detected")
 
+            # a stamp the generator cannot produce must fail cleanly, not traceback
+            for bogus, why in (('data-season="autumn"', 'data-season="banana"'),
+                               ('data-iteration="10"', 'data-iteration="99"')):
+                open(out, "w", encoding="utf-8").write(body.replace(bogus, why))
+                r = subprocess.run([sys.executable, script, "--check", "--out", out],
+                                   capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1, "corrupt stamp accepted: %s" % why)
+                self.assertNotIn("Traceback", r.stderr, "corrupt stamp raised instead of reporting")
+                self.assertIn("cannot produce", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

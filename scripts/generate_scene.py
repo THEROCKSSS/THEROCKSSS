@@ -1707,6 +1707,13 @@ def main():
         if m:
             want_stage, want_season = int(m.group(1)), m.group(2)
             vx, vw = int(m.group(3)), int(m.group(4))
+            if not 1 <= want_stage <= len(STAGE_NOTES) or want_season not in SEASON_ORDER:
+                # a stamp the generator cannot produce is a corrupt file, not a
+                # crash: nobody wants a KeyError traceback out of a lint check
+                print('%s carries a stamp this generator cannot produce '
+                      '(iteration %d, season %r)'
+                      % (os.path.basename(args.out), want_stage, want_season))
+                sys.exit(1)
         rebuilt = build(0.0, want_stage, want_season, args.width, H, vx, vw)
         if cur != rebuilt:
             print('%s is stale (committed: iteration %d %s %dx%d)'
