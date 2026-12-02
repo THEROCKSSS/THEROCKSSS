@@ -1734,7 +1734,7 @@ def defs(cfg, stage):
 # the scene
 # --------------------------------------------------------------------------
 def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
-          view_w=None, theme='classic'):
+          view_w=None, theme='classic', no_santa=False):
     """Iteration `stage` of the scene, at time `t` of the loop."""
     if height != H:
         # every ridge, drift and glyph is placed in a 560px-tall design space;
@@ -1860,7 +1860,7 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
         out.append('<circle cx="%d" cy="%d" r="%.0f" fill="url(#moonGlow2)" '
                    'opacity="0.45"/>' % (cfg['moon'][0], cfg['moon'][1],
                                          cfg['moon'][2] * 3.4))
-    if theme == 'christmas':
+    if theme == 'christmas' and not no_santa:
         out.append(santa(t))
     out.append(type_block(view_x, view_w))
 
@@ -1932,6 +1932,8 @@ def main():
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--theme', default='classic', choices=('classic', 'christmas'))
+    ap.add_argument('--no-santa', action='store_true',
+                    help='christmas scene without Santa, for a page that animates him itself')
     args = ap.parse_args()
 
     if args.list:
@@ -1966,7 +1968,7 @@ def main():
         return
 
     svg = build(0.0, args.iteration, season, args.width, H,
-                int(vx), int(vw) if vw else None, args.theme)
+                int(vx), int(vw) if vw else None, args.theme, args.no_santa)
     if args.check:
         if not os.path.exists(args.out):
             print('%s is missing' % os.path.basename(args.out))

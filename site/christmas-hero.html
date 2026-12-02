@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owen. — Christmas Eve</title>
+<style>
+  :root{
+    --ink:#e9eef5; --dim:#8ea3b6; --amber:#F0A95C;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#05090f;color:var(--ink);
+    font-family:ui-sans-serif,system-ui,sans-serif}
+  .hero{position:relative;width:100%;max-width:1440px;margin:0 auto;
+    aspect-ratio:1440/560;background:#05090f;overflow:hidden}
+  .hero img.bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hero svg.layer{position:absolute;inset:0;width:100%;height:100%;
+    pointer-events:none}
+
+  /* ---- one master timeline: 18s delivery + 60s quiet = 78s ---------------
+     5.5s 7.05%  entered        8.0s 10.26% hovering
+     9.5s 12.18% gift appears  11.0s 14.10% gift in chimney
+    13.0s 16.67% puff done     17.5s 22.44% departed                     */
+  .anim{animation-duration:78s;animation-iteration-count:infinite;
+    animation-timing-function:linear}
+  @keyframes fly{
+    0%    {transform:translate(-150px,352px) rotate(0deg); opacity:0}
+    1.2%  {opacity:1}
+    4.5%  {transform:translate(520px,300px) rotate(-2deg)}
+    7.05% {transform:translate(1005px,236px) rotate(-4deg)}
+    9.0%  {transform:translate(1077px,232px) rotate(0deg)}
+    10.26%{transform:translate(1077px,232px) rotate(-1deg)}
+    12.18%{transform:translate(1077px,234px) rotate(-1deg)}
+    14.10%{transform:translate(1077px,232px) rotate(0deg)}
+    16.67%{transform:translate(1077px,231px) rotate(0deg)}
+    19.0%  {transform:translate(1240px,196px) rotate(2deg)}
+    22.44%{transform:translate(1640px,150px) rotate(3deg); opacity:1}
+    23.0% {opacity:0}
+    100%  {transform:translate(1640px,150px) rotate(3deg); opacity:0}
+  }
+  @keyframes bob{
+    0%,100%{transform:translateY(0)}
+    50%{transform:translateY(-3px)}
+  }
+  @keyframes legs{
+    0%,100%{transform:rotate(-9deg)}
+    50%{transform:rotate(9deg)}
+  }
+  /* reindeer only trot while travelling: still while hovering */
+  @keyframes trot{
+    0%{transform:rotate(-9deg)} 50%{transform:rotate(9deg)} 100%{transform:rotate(-9deg)}
+  }
+  @keyframes trail{
+    0%{opacity:0} 2%{opacity:.55} 7%{opacity:.5} 9%{opacity:.12}
+    16.7%{opacity:.12} 17%{opacity:.5} 22%{opacity:.4} 23.4%{opacity:0} 100%{opacity:0}
+  }
+  /* Santa reaches into the sack just before the drop */
+  @keyframes reach{
+    0%,11.6%{transform:rotate(0deg)} 12.6%{transform:rotate(-26deg)}
+    14.1%{transform:rotate(-26deg)} 15.2%{transform:rotate(0deg)} 100%{transform:rotate(0deg)}
+  }
+  /* the present: appears in his hand, falls, shrinks into the chimney, gone */
+  @keyframes gift{
+    0%,11.9%{opacity:0; transform:translate(1085px,246px) scale(1)}
+    12.18%{opacity:1; transform:translate(1085px,246px) scale(1)}
+    12.9%{transform:translate(1082px,268px) scale(.86)}
+    13.6%{transform:translate(1079px,292px) scale(.62)}
+    14.10%{opacity:1; transform:translate(1077px,306px) scale(.38)}
+    14.45%{opacity:0; transform:translate(1077px,310px) scale(.3)}
+    100%{opacity:0; transform:translate(1077px,310px) scale(.3)}
+  }
+  /* chimney reacts: a puff, a glow, a few golden sparks */
+  @keyframes puff{
+    0%,14.0%{opacity:0; transform:translate(0,0) scale(.35)}
+    14.6%{opacity:.75; transform:translate(0,-4px) scale(.7)}
+    15.8%{opacity:.42; transform:translate(6px,-22px) scale(1.25)}
+    17.0%{opacity:0; transform:translate(12px,-40px) scale(1.7)}
+    100%{opacity:0; transform:translate(12px,-40px) scale(1.7)}
+  }
+  @keyframes glow{
+    0%,14.0%{opacity:0} 14.6%{opacity:.85} 16.0%{opacity:.35} 17.2%{opacity:0} 100%{opacity:0}
+  }
+  @keyframes spark{
+    0%,14.1%{opacity:0; transform:translate(0,0) scale(.4)}
+    15.0%{opacity:1}
+    17.4%{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.7)}
+    100%{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.7)}
+  }
+  @keyframes snowfall{
+    0%{transform:translateY(-12px)} 100%{transform:translateY(576px)}
+  }
+  .static-santa{display:none}
+
+  @media (prefers-reduced-motion: reduce){
+    .anim{animation:none !important}
+    .anim.hidden-when-still{display:none}
+    .static-santa{display:inline}
+    .snow{display:none}
+  }
+  @media (max-width: 600px){
+    /* fewer flakes and a shorter trail; the path itself is in viewBox units
+       so it scales with the art and never needs re-timing */
+    .snow g:nth-child(n+15){display:none}
+  }
+</style>
+</head>
+<body>
+<div class="hero">
+  <img class="bg" src="../assets/christmas-bg.png" width="1440" height="560"
+       alt="A moonlit mountain clearing at Christmas: a log cabin with lit windows, roof lights, a wreath, a decorated tree and falling snow.">
+
+  <svg class="layer" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <radialGradient id="gGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#ffd79a" stop-opacity="0.9"/>
+        <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="gSpark" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#fff3c4" stop-opacity="1"/>
+        <stop offset="1" stop-color="#fff3c4" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="gTrail" x1="1" y1="0" x2="0" y2="0">
+        <stop offset="0" stop-color="#fff0d0" stop-opacity="0.75"/>
+        <stop offset="1" stop-color="#fff0d0" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+
+    <!-- ---------- chimney: glow, puff, sparks (in front of the roof) ------- -->
+    <ellipse class="anim" style="animation-name:glow" cx="1077" cy="302" rx="72" ry="34"
+             fill="url(#gGlow)"/>
+    <g class="anim" style="animation-name:puff">
+      <circle cx="1066" cy="296" r="9"  fill="#a8bccd" opacity="0.5"/>
+      <circle cx="1086" cy="292" r="11" fill="#a8bccd" opacity="0.42"/>
+      <circle cx="1077" cy="284" r="13" fill="#bccbdb" opacity="0.32"/>
+    </g>
+    <g class="anim" style="animation-name:glow">
+      <circle cx="1062" cy="292" r="2" fill="url(#gSpark)"/>
+      <circle cx="1092" cy="288" r="1.8" fill="url(#gSpark)"/>
+      <circle cx="1077" cy="280" r="2.2" fill="url(#gSpark)"/>
+    </g>
+    <g>
+      <circle class="anim" style="animation-name:spark;--dx:-16px;--dy:-30px"
+              cx="1071" cy="298" r="1.7" fill="#ffe9a8"/>
+      <circle class="anim" style="animation-name:spark;--dx:14px;--dy:-36px;animation-delay:-.1s"
+              cx="1081" cy="298" r="1.4" fill="#ffd166"/>
+      <circle class="anim" style="animation-name:spark;--dx:-6px;--dy:-46px;animation-delay:-.2s"
+              cx="1077" cy="296" r="1.9" fill="#fff3c4"/>
+    </g>
+
+    <!-- ---------- the present: falls into the chimney mouth --------------- -->
+    <g class="anim" style="animation-name:gift">
+      <rect x="-11" y="-9" width="22" height="18" rx="1.5" fill="#c0392b"/>
+      <path d="M-11 -2 h22 M0 -9 v18" stroke="#e8b64c" stroke-width="2.6"/>
+      <path d="M0 -9 q-7 -7 -11 -1 q4 4 11 1 q7 -3 11 1 q-4 5 -11 -1Z" fill="#e8b64c"/>
+      <circle cx="0" cy="0" r="16" fill="url(#gSpark)" opacity="0.35"/>
+    </g>
+
+    <!-- ---------- Santa, sleigh, team ------------------------------------- -->
+    <g class="anim" style="animation-name:fly">
+      <!-- sparkle trail -->
+      <g class="anim" style="animation-name:trail">
+        <path d="M-26 4 L-150 10 L-150 15 L-26 9Z" fill="url(#gTrail)" opacity="0.6"/>
+        <circle cx="-60" cy="7" r="1.6" fill="#fff0d0"/>
+        <circle cx="-84" cy="10" r="1.2" fill="#fff0d0"/>
+        <circle cx="-108" cy="8" r="1.8" fill="#fff0d0"/>
+      </g>
+      <!-- three reindeer -->
+      <g transform="translate(-58 -6)">
+        <g class="anim" style="animation-name:bob;animation-duration:1.6s">
+          <ellipse cx="0" cy="0" rx="10" ry="4.6" fill="#3a2a24"/>
+          <path d="M-6 3 l-1 8 M-2 3 l1 8 M2 3 l-1 8 M6 3 l1 8"
+                stroke="#3a2a24" stroke-width="2" stroke-linecap="round"/>
+          <path d="M8 -2 q5 -2 7 2 q1 3 -2 3" fill="none" stroke="#3a2a24"
+                stroke-width="3" stroke-linecap="round"/>
+          <circle cx="15" cy="-1" r="2.6" fill="#3a2a24"/>
+          <path d="M13 -4 l-1.6 -4.4 M16 -4 l1.8 -4.2" stroke="#3a2a24"
+                stroke-width="2.4" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g transform="translate(-96 -10) scale(0.86)">
+        <ellipse cx="0" cy="0" rx="9" ry="4.2" fill="#3a2a24"/>
+        <path d="M-5 3 l-1 7 M2 3 l1 7" stroke="#3a2a24" stroke-width="2" stroke-linecap="round"/>
+        <path d="M7 -2 q5 -1 6 2" fill="none" stroke="#3a2a24" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="13" cy="-2" r="2.3" fill="#3a2a24"/>
+        <path d="M11 -5 l-1.4 -4 M14 -5 l1.6 -3.8" stroke="#3a2a24" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(-132 -4) scale(0.78)">
+        <ellipse cx="0" cy="0" rx="8" ry="3.8" fill="#3a2a24"/>
+        <path d="M-4 3 l-1 6 M2 3 l1 6" stroke="#3a2a24" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="12" cy="-2" r="2.1" fill="#3a2a24"/>
+      </g>
+      <!-- sleigh -->
+      <g class="anim" style="animation-name:bob;animation-duration:2.2s">
+        <path d="M0 0 q-5 -12 5 -14 q17 -4 27 0 q7 3 6 9 l-3 5Z" fill="#c0392b"/>
+        <path d="M0 -9 q13 3 25 -1" stroke="#8e2a20" stroke-width="1.4" fill="none"/>
+        <path d="M-3 4 q36 6 41 0" fill="none" stroke="#e8b64c" stroke-width="2"/>
+        <path d="M4 1 l0 5 M30 1 l0 5" stroke="#e8b64c" stroke-width="1.6"/>
+        <!-- Santa -->
+        <g class="anim" style="animation-name:reach;transform-origin:8px -18px">
+          <circle cx="10" cy="-17" r="5" fill="#e9c8a4"/>
+          <path d="M4.6 -17.5 q5.4 -6 10.8 0 q-5.4 3.6 -10.8 0Z" fill="#c0392b"/>
+          <path d="M5.2 -23.4 q4.6 -3 9.4 0 q-4.7 2 -9.4 0Z" fill="#f2f6fa"/>
+          <circle cx="16.4" cy="-19.6" r="1.8" fill="#f2f6fa" opacity="0.95"/>
+          <path d="M12 -12.6 q4 3 6 6" stroke="#c0392b" stroke-width="3"
+                stroke-linecap="round" fill="none"/>
+          <path d="M17 -6 l3 3" stroke="#e9c8a4" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <!-- sack -->
+        <path d="M-4 -6 q6 -5 12 0 q-3 7 -12 5Z" fill="#7a5a3a"/>
+      </g>
+    </g>
+
+    <!-- static Santa for reduced motion, sitting beside the tree -->
+    <g class="static-santa" transform="translate(742 400)">
+      <ellipse cx="0" cy="0" rx="16" ry="4" fill="#01050a" opacity="0.5"/>
+      <path d="M-6 -2 q-6 -16 4 -20 q12 -4 18 4 q4 8 0 16Z" fill="#c0392b"/>
+      <circle cx="6" cy="-24" r="6" fill="#e9c8a4"/>
+      <path d="M0 -24.5 q6 -7 12 0 q-6 4 -12 0Z" fill="#c0392b"/>
+      <path d="M0 -31 q6 -3 12 0 q-6 2 -12 0Z" fill="#f2f6fa"/>
+      <path d="M-14 -14 q-10 -6 -14 2" stroke="#7a5a3a" stroke-width="6"
+            stroke-linecap="round" fill="none"/>
+    </g>
+  </svg>
+
+  <!-- falling snow: 22 flakes, one CSS animation, no JS -->
+  <svg class="layer snow" viewBox="0 0 1440 560" aria-hidden="true">
+    <g fill="#dbe9f5">
+      <circle class="anim" style="animation-name:snowfall;animation-duration:14s;animation-delay:-2s" cx="60"   cy="-10" r="1.6" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:17s;animation-delay:-9s" cx="150"  cy="-10" r="2.2" opacity="0.4"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:12s;animation-delay:-4s" cx="250"  cy="-10" r="1.3" opacity="0.6"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:19s;animation-delay:-12s" cx="340" cy="-10" r="2.6" opacity="0.35"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:15s;animation-delay:-6s" cx="430"  cy="-10" r="1.8" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:13s;animation-delay:-1s" cx="520"  cy="-10" r="1.4" opacity="0.55"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:18s;animation-delay:-14s" cx="610" cy="-10" r="2.4" opacity="0.4"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:16s;animation-delay:-8s" cx="700"  cy="-10" r="1.7" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:11s;animation-delay:-3s" cx="790"  cy="-10" r="1.2" opacity="0.6"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:20s;animation-delay:-16s" cx="880" cy="-10" r="2.8" opacity="0.3"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:14s;animation-delay:-7s" cx="970"  cy="-10" r="1.9" opacity="0.45"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:17s;animation-delay:-11s" cx="1060" cy="-10" r="2.1" opacity="0.4"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:12s;animation-delay:-5s" cx="1150" cy="-10" r="1.5" opacity="0.55"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:15s;animation-delay:-13s" cx="1240" cy="-10" r="2.3" opacity="0.4"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:18s;animation-delay:-10s" cx="1330" cy="-10" r="1.7" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:13s;animation-delay:-2s" cx="1400" cy="-10" r="1.4" opacity="0.55"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:16s;animation-delay:-15s" cx="200"  cy="-10" r="2" opacity="0.35"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:11s;animation-delay:-6s" cx="470"  cy="-10" r="1.3" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:19s;animation-delay:-17s" cx="760"  cy="-10" r="2.5" opacity="0.3"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:14s;animation-delay:-9s" cx="1010" cy="-10" r="1.6" opacity="0.5"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:12s;animation-delay:-4s" cx="1210" cy="-10" r="1.9" opacity="0.45"/>
+      <circle class="anim" style="animation-name:snowfall;animation-duration:17s;animation-delay:-12s" cx="1370" cy="-10" r="2.2" opacity="0.4"/>
+    </g>
+  </svg>
+</div>
+</body>
+</html>
