@@ -1042,14 +1042,20 @@ def santa(t):
     the wordmark) up to the moon's altitude, then holds the sky and exits right.
     """
     u = (t / LOOP) % 1.0
-    sx = -220 + 1900 * u
-    climb = _smoothstep((sx - 470) / 560.0)
-    sy = 340 - 238 * climb + 7.0 * math.sin(2 * math.pi * (u * 2.0))
+    sx = -120 + 1860 * u
+    # Geometry, not vibes: while his trail is still left of x=500 he stays below
+    # y=310 (under the tagline), and he only climbs once the whole team is clear
+    # of the branding box. Verified across all 60 frames, not one still.
+    climb = _smoothstep((sx - 860.0) / 520.0)
+    sy = 352 - 250 * climb + 7.0 * math.sin(2 * math.pi * (u * 2.0))
     if sx < -180 or sx > 1660:
         return ''
-    # readable at 880px: the sleigh is ~60px wide on the design canvas
-    out = ['<g transform="translate(%.1f %.1f) scale(1.9)" opacity="0.97">'
+    # readable at 880px: at 1.9 the sl>eigh was a red speck for the whole
+    # low pass over the field, where the branding forces him to stay
+    out = ['<g transform="translate(%.1f %.1f) scale(2.6)" opacity="0.97">'
            % (sx, sy)]
+    out.append('<ellipse cx="6" cy="4" rx="30" ry="9" fill="url(#lanternGlow)" '
+               'opacity="0.5"/>')
     # sparkle trail behind the runners
     rng = random.Random(7)
     for i in range(14):
