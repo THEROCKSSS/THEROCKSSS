@@ -325,6 +325,44 @@ def body_of(pts, base):
 # --------------------------------------------------------------------------
 # sky
 # --------------------------------------------------------------------------
+def aurora(t, stage, cfg):
+    """Northern lights: six curtains that sway once per loop.
+
+    Each curtain is a closed path down the sky, filled with a vertical gradient
+    that fades to transparent before it reaches the treeline. Opacity is low on
+    purpose - the sky behind the wordmark must stay dark enough to read against.
+    """
+    out = ['<filter id="auroraSoft" x="-30%" y="-30%" width="160%" height="160%">'
+           '<feGaussianBlur stdDeviation="6"/></filter>']
+    specs = ((612, 118, 232, '#7ee0c8', 0.15),
+             (762, 150, 300, '#3ddc97', 0.30),
+             (912, 196, 366, '#57e3b0', 0.24),
+             (1076, 158, 288, '#9b7bff', 0.18),
+             (1240, 150, 250, '#6fd6ff', 0.14),
+             (1330, 120, 210, '#9b7bff', 0.11))
+    for k, (x, wid, hgt, col, op) in enumerate(specs):
+        sway = 22.0 * math.sin(2 * math.pi * t / LOOP + k * 1.7)
+        top = 46.0 + 9.0 * math.sin(2 * math.pi * t / LOOP + k * 1.1)
+        left, right, n = [], [], 40
+        for s_ in range(n + 1):
+            f = s_ / n
+            y = top + f * hgt
+            bend = sway * f + 9.0 * math.sin(6.283 * (f * 1.4 + t / LOOP + k * 0.21))
+            half = wid * (0.5 + 0.20 * math.sin(6.283 * (f * 2.2 - t / LOOP * 0.7 + k)))
+            left.append((x + bend - half, y))
+            right.append((x + bend + half, y))
+        d = 'M' + ' L'.join('%.1f %.1f' % p for p in left)
+        d += ' L' + ' L'.join('%.1f %.1f' % p for p in reversed(right)) + 'Z'
+        gid = 'aur%d' % k
+        out.append('<linearGradient id="%s" x1="0" y1="0" x2="0" y2="1">'
+                   '<stop offset="0" stop-color="%s" stop-opacity="%.3f"/>'
+                   '<stop offset="0.5" stop-color="%s" stop-opacity="%.3f"/>'
+                   '<stop offset="1" stop-color="%s" stop-opacity="0"/>'
+                   '</linearGradient>' % (gid, col, op, col, op * 0.6, col))
+        out.append('<path d="%s" fill="url(#%s)" filter="url(#auroraSoft)"/>' % (d, gid))
+    return ''.join(out)
+
+
 def stars(t, stage, cfg):
     """A sky with density, not a uniform sprinkle."""
     rng = random.Random(20261201)
@@ -1750,6 +1788,8 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
     out.append('<rect width="%d" height="%d" fill="url(#skyVignette)"/>' % (W, H))
     out.append(milky_way(stage, cfg))
     out.append(stars(t, stage, cfg))
+    if theme == 'christmas':
+        out.append(aurora(t, stage, cfg))
     out.append(clouds(t, stage, cfg))
     out.append(moon(stage, cfg))
 

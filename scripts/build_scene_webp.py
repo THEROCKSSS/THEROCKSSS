@@ -30,7 +30,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(ROOT, "scripts", "generate_scene.py")
-FPS = 12.5
+FPS = 60
 SEASONS = ("spring", "summer", "autumn", "winter")
 STAGES = range(1, 11)
 
