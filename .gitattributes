@@ -1,0 +1,15 @@
+# Keep the working tree LF everywhere.
+# `generate_scene.py --check` compares its output byte-for-byte against
+# assets/scene.svg, and the generator writes LF. Without this, a Windows clone
+# with core.autocrlf=true checks the SVG out as CRLF and every local check fails
+# while CI (Linux) stays green.
+.gitattributes text eol=lf
+*.py      text eol=lf
+*.svg     text eol=lf
+*.md      text eol=lf
+*.yml     text eol=lf
+*.json    text eol=lf
+*.txt     text eol=lf
+
+*.webp    binary
+*.png     binary

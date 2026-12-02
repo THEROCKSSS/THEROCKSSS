@@ -57,6 +57,46 @@ def check_assets():
             note("FAIL", f"assets/{required} missing")
 
 
+def check_media():
+    """Animated/matrix assets: existence is not enough, they must be real WebP."""
+    print("media:")
+    seasons = ("spring", "summer", "autumn", "winter")
+    animated = ["scene.webp", "scene-mobile.webp", "iterations.webp"]
+    animated += ["seasons/%s.webp" % s for s in seasons]
+    stills = ["scene.png", "scene-mobile.png"]
+    stills += ["seasons/%s-still.webp" % s for s in seasons]
+    stills += ["iterations/%02d.webp" % n for n in range(1, 11)]
+    for rel, want_anim in [(r, True) for r in animated] + [(r, False) for r in stills]:
+        path = os.path.join(ASSETS, rel)
+        if not os.path.exists(path):
+            note("FAIL", f"assets/{rel} missing")
+            continue
+        size = os.path.getsize(path)
+        if size < 2048:
+            note("FAIL", f"assets/{rel} is {size}b - truncated build?")
+            continue
+        with open(path, "rb") as fh:
+            head = fh.read(32)
+        if rel.endswith(".webp"):
+            if not (head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+                note("FAIL", f"assets/{rel} is not a WebP (got {head[:12]!r})")
+                continue
+            # VP8X means *extended* WebP (alpha or animation), not animated.
+            # The animation flag is bit 0x02 of the VP8X flags byte, at offset 20.
+            is_anim = head[12:16] == b"VP8X" and len(head) > 20 and bool(head[20] & 0x02)
+            if is_anim != want_anim:
+                note("FAIL", "assets/%s is %s, expected %s"
+                     % (rel, "animated" if is_anim else "a still",
+                        "animated" if want_anim else "a still"))
+                continue
+            print(f"  ok: {rel} ({'animated' if is_anim else 'still'}, {size // 1024} KB)")
+        else:
+            if head[:8] != b"\x89PNG\r\n\x1a\n":
+                note("FAIL", f"assets/{rel} is not a PNG")
+            else:
+                print(f"  ok: {rel} ({size // 1024} KB)")
+
+
 def check_readme():
     print("readme:")
     if not os.path.isfile(README):
@@ -125,6 +165,7 @@ def main():
     args = ap.parse_args()
 
     check_assets()
+    check_media()
     text = check_readme()
     check_stats_fresh()
     if args.embeds and text:
