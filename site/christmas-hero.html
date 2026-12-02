@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Owen. — Christmas Eve</title>
 <style>
+  /* Chimney geometry, taken from scripts/generate_scene.py:
+       CHIM_X = CABIN_X(986) + CABIN_W(126) - 42 = 1070
+       the flue is 15 wide, so the mouth centres on 1077.5 and spans 1070-1085.
+     Every chimney effect below uses --chim-x / --chim-y, so the HTML cannot
+     drift from the generator without this comment changing first. */
   :root{
+    --chim-x: 1077.5px;   /* centre of a 15px flue at x=1070 */
+    --chim-y: 302px;      /* CHIM_TOP */
+
     --ink:#e9eef5; --dim:#8ea3b6; --amber:#F0A95C;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
@@ -30,11 +38,11 @@
     1.2%  {opacity:1}
     4.5%  {transform:translate(520px,300px) rotate(-2deg)}
     7.05% {transform:translate(1005px,236px) rotate(-4deg)}
-    9.0%  {transform:translate(1077px,232px) rotate(0deg)}
-    10.26%{transform:translate(1077px,232px) rotate(-1deg)}
-    12.18%{transform:translate(1077px,234px) rotate(-1deg)}
-    14.10%{transform:translate(1077px,232px) rotate(0deg)}
-    16.67%{transform:translate(1077px,231px) rotate(0deg)}
+    9.0%  {transform:translate(var(--chim-x),232px) rotate(0deg)}
+    10.26%{transform:translate(var(--chim-x),232px) rotate(-1deg)}
+    12.18%{transform:translate(var(--chim-x),234px) rotate(-1deg)}
+    14.10%{transform:translate(var(--chim-x),232px) rotate(0deg)}
+    16.67%{transform:translate(var(--chim-x),231px) rotate(0deg)}
     19.0%  {transform:translate(1240px,196px) rotate(2deg)}
     22.44%{transform:translate(1640px,150px) rotate(3deg); opacity:1}
     23.0% {opacity:0}
@@ -63,13 +71,13 @@
   }
   /* the present: appears in his hand, falls, shrinks into the chimney, gone */
   @keyframes gift{
-    0%,11.9%{opacity:0; transform:translate(1085px,246px) scale(1)}
-    12.18%{opacity:1; transform:translate(1085px,246px) scale(1)}
-    12.9%{transform:translate(1082px,268px) scale(.86)}
-    13.6%{transform:translate(1079px,292px) scale(.62)}
-    14.10%{opacity:1; transform:translate(1077px,306px) scale(.38)}
-    14.45%{opacity:0; transform:translate(1077px,310px) scale(.3)}
-    100%{opacity:0; transform:translate(1077px,310px) scale(.3)}
+    0%,11.9%{opacity:0; transform:translate(calc(var(--chim-x) + 8px),246px) scale(1)}
+    12.18%{opacity:1; transform:translate(calc(var(--chim-x) + 8px),246px) scale(1)}
+    12.9%{transform:translate(calc(var(--chim-x) + 5px),268px) scale(.86)}
+    13.6%{transform:translate(calc(var(--chim-x) + 2px),292px) scale(.62)}
+    14.10%{opacity:1; transform:translate(var(--chim-x),306px) scale(.38)}
+    14.45%{opacity:0; transform:translate(var(--chim-x),310px) scale(.3)}
+    100%{opacity:0; transform:translate(var(--chim-x),310px) scale(.3)}
   }
   /* chimney reacts: a puff, a glow, a few golden sparks */
   @keyframes puff{
@@ -101,8 +109,9 @@
   }
   @media (max-width: 600px){
     /* fewer flakes and a shorter trail; the path itself is in viewBox units
-       so it scales with the art and never needs re-timing */
-    .snow g:nth-child(n+15){display:none}
+       so it scales with the art and never needs re-timing. This selects the
+       circles - the <g> wrapper is the only other child. */
+    .snow circle:nth-child(n+15){display:none}
   }
 </style>
 </head>
@@ -128,8 +137,9 @@
     </defs>
 
     <!-- ---------- chimney: glow, puff, sparks (in front of the roof) ------- -->
-    <ellipse class="anim hidden-when-still" style="animation-name:glow" cx="1077" cy="302" rx="72" ry="34"
-             fill="url(#gGlow)" opacity="0"/>
+    <ellipse class="anim hidden-when-still"
+             style="animation-name:glow; cx:var(--chim-x); cy:var(--chim-y)"
+             cx="1077.5" cy="302" rx="72" ry="34" fill="url(#gGlow)" opacity="0"/>
     <g class="anim hidden-when-still" style="animation-name:puff">
       <circle cx="1066" cy="296" r="9"  fill="#a8bccd" opacity="0.5"/>
       <circle cx="1086" cy="292" r="11" fill="#a8bccd" opacity="0.42"/>

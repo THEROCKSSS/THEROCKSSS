@@ -1965,15 +1965,21 @@ def main():
         # for *that*, not for the CLI defaults - otherwise shipping an autumn or
         # a mobile hero would fail the check that is supposed to validate it.
         want_stage, want_season = args.iteration, season
-        m = re.search(r'data-iteration="(\d+)" data-season="([a-z]+)" '
-                      r'data-view="(\d+):(\d+)" data-theme="([a-z]+)" '
-                      r'data-no-santa="([01])"', cur)
+        # Read each stamp independently: a single regex that assumes one
+        # attribute order fails silently the moment anything reorders the header.
+        def stamp(name):
+            hit = re.search(r'%s="([^"]*)"' % name, cur)
+            return hit.group(1) if hit else None
+
         want_theme, want_no_santa = args.theme, args.no_santa
-        if m:
-            want_stage, want_season = int(m.group(1)), m.group(2)
-            vx, vw = int(m.group(3)), int(m.group(4))
-            want_theme = m.group(5)
-            want_no_santa = m.group(6) == "1"
+        if stamp('data-iteration'):
+            want_stage = int(stamp('data-iteration'))
+            want_season = stamp('data-season') or want_season
+            view = (stamp('data-view') or '').split(':')
+            if len(view) == 2:
+                vx, vw = int(view[0]), int(view[1])
+            want_theme = stamp('data-theme') or want_theme
+            want_no_santa = (stamp('data-no-santa') or '0') == '1'
             if not 1 <= want_stage <= len(STAGE_NOTES) or want_season not in SEASON_ORDER:
                 # a stamp the generator cannot produce is a corrupt file, not a
                 # crash: nobody wants a KeyError traceback out of a lint check
