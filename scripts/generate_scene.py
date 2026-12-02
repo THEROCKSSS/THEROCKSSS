@@ -332,6 +332,9 @@ def aurora(t, stage, cfg):
     that fades to transparent before it reaches the treeline. Opacity is low on
     purpose - the sky behind the wordmark must stay dark enough to read against.
     """
+    # wrap the phase: 4.8/4.8 is 1.0, and sin(2pi*(x+1)) differs from sin(2pi*x)
+    # in the last bits - enough to flip a 1-decimal coordinate and break the loop
+    t = t % LOOP
     out = ['<filter id="auroraSoft" x="-30%" y="-30%" width="160%" height="160%">'
            '<feGaussianBlur stdDeviation="6"/></filter>']
     specs = ((612, 118, 232, '#7ee0c8', 0.15),
@@ -348,7 +351,7 @@ def aurora(t, stage, cfg):
             f = s_ / n
             y = top + f * hgt
             bend = sway * f + 9.0 * math.sin(6.283 * (f * 1.4 + t / LOOP + k * 0.21))
-            half = wid * (0.5 + 0.20 * math.sin(6.283 * (f * 2.2 - t / LOOP * 0.7 + k)))
+            half = wid * (0.5 + 0.20 * math.sin(6.283 * (f * 2.2 - t / LOOP + k)))
             left.append((x + bend - half, y))
             right.append((x + bend + half, y))
         d = 'M' + ' L'.join('%.1f %.1f' % p for p in left)
