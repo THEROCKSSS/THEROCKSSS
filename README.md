@@ -34,6 +34,10 @@
   <sub><b>Ten iterations</b> from the first flat pass to this one — <a href="./assets/iterations.webp">watch the ladder</a> · <b>four seasons</b>, one parameter — <a href="./assets/seasons/spring.webp">spring</a> / <a href="./assets/seasons/summer.webp">summer</a> / <a href="./assets/seasons/autumn.webp">autumn</a> / <a href="./assets/seasons/winter.webp">winter</a></sub>
 </p>
 
+<p align="center">
+  <sub><b>Christmas Eve edition</b> — the same clearing, decorated: <a href="./assets/scene-christmas.webp">scene-christmas.webp</a></sub>
+</p>
+
 <p>
 The future is not given — it is made.<br />
 Every repo here is a claim I intend to be able to defend later: that software can be built by a person and their agents working as peers, that the evidence can be shown rather than asserted, and that what ships outlasts the demo.

@@ -61,9 +61,11 @@ def check_media():
     """Animated/matrix assets: existence is not enough, they must be real WebP."""
     print("media:")
     seasons = ("spring", "summer", "autumn", "winter")
-    animated = ["scene.webp", "scene-mobile.webp", "iterations.webp"]
+    animated = ["scene.webp", "scene-mobile.webp", "iterations.webp",
+                "scene-christmas.webp", "scene-christmas-mobile.webp"]
     animated += ["seasons/%s.webp" % s for s in seasons]
-    stills = ["scene.png", "scene-mobile.png"]
+    stills = ["scene.png", "scene-mobile.png",
+              "scene-christmas.png", "scene-christmas-mobile.png"]
     stills += ["seasons/%s-still.webp" % s for s in seasons]
     stills += ["iterations/%02d.webp" % n for n in range(1, 11)]
     for rel, want_anim in [(r, True) for r in animated] + [(r, False) for r in stills]:

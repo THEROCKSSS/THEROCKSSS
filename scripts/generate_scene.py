@@ -936,6 +936,166 @@ def snow_bank(stage, cfg):
 
 
 # --------------------------------------------------------------------------
+# christmas
+# --------------------------------------------------------------------------
+# Everything here is drawn from the same primitives as the rest of the scene -
+# circles, short strokes, one silhouette - so the decorations belong to the
+# illustration instead of sitting on top of it like clip art.
+XMAS_RED = '#c0392b'
+XMAS_GREEN = '#1f5c3a'
+XMAS_GOLD = '#e8b64c'
+XMAS_WHITE = '#fff0d0'
+
+
+def bulb(x, y, r, col, k, op=0.95):
+    """One fairy-light bulb: a warm core, a coloured shell, a soft halo."""
+    return ('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" opacity="%.2f"/>'
+            '<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#fff6e2" opacity="%.2f"/>'
+            % (x, y, r * 3.2, col, 0.16 * k, x, y, r, op * (0.55 + 0.45 * k)))
+
+
+def xmas_cabin(t, cfg, x, base, w, h, roof_apex, eave_l, eave_r):
+    """Lights along both roof pitches, a wreath, a bow, lanterns, more snow."""
+    out = []
+    warm = XMAS_WHITE
+    # roof strings: bulbs spaced along each pitch, alternating multicolour
+    cols = (XMAS_RED, XMAS_GOLD, warm, XMAS_GREEN, warm)
+    for (x0, y0), (x1, y1) in ((eave_l, roof_apex), (eave_r, roof_apex)):
+        n = 9
+        for i in range(n):
+            u = (i + 0.5) / n
+            px = x0 + (x1 - x0) * u
+            py = y0 + (y1 - y0) * u + 3.4
+            # each bulb breathes on its own phase, all periods divide the loop
+            ph = i * 0.7
+            k = 0.5 - 0.5 * math.cos(2 * math.pi * (t / 1.6 + ph))
+            out.append(bulb(px, py, 1.5, cols[i % len(cols)], k))
+    # wreath: a ring of evergreen with a red bow, left of the door
+    wx, wy = x + w * 0.5, base - h + 22
+    out.append('<circle cx="%.1f" cy="%.1f" r="9.5" fill="none" stroke="%s" '
+               'stroke-width="5" opacity="0.95"/>' % (wx - 26, wy, XMAS_GREEN))
+    out.append('<circle cx="%.1f" cy="%.1f" r="9.5" fill="none" stroke="%s" '
+               'stroke-width="1.6" stroke-dasharray="2 3" opacity="0.8"/>'
+               % (wx - 26, wy, XMAS_GOLD))
+    out.append('<path d="M%.1f %.1f l-4 -3 l0 6Z M%.1f %.1f l4 -3 l0 6Z" fill="%s"/>'
+               % (wx - 26, wy + 9, wx - 26, wy + 9, XMAS_RED))
+    # two lanterns on the porch, steady warm light
+    for lx in (x + 8, x + w - 8):
+        out.append('<circle cx="%.1f" cy="%.1f" r="13" fill="url(#lanternGlow)"/>'
+                   % (lx, base - 14))
+        out.append('<rect x="%.1f" y="%.1f" width="5" height="7" rx="1" fill="%s"/>'
+                   % (lx - 2.5, base - 18, XMAS_GOLD))
+        out.append('<circle cx="%.1f" cy="%.1f" r="2.2" fill="%s" opacity="0.95"/>'
+                   % (lx, base - 14.5, XMAS_WHITE))
+    return ''.join(out)
+
+
+def xmas_tree(t, cfg, x, base, h):
+    """A decorated evergreen: lights, baubles, a star, presents, snow."""
+    out = []
+    w = h * 0.52
+    # the tree itself, same notched silhouette as every other pine
+    out.append(pine(x, base, h, w, XMAS_GREEN, snow=0.55,
+                    seed=int(x * 13 + h), lit=0.5))
+    rng = random.Random(int(x))
+    # baubles and lights inside the cone
+    for i in range(26):
+        u = rng.uniform(0.06, 0.94)               # height fraction from the base
+        half = (w * 0.5) * (1.0 - u * 0.92)
+        px = x + rng.uniform(-half * 0.72, half * 0.72)
+        py = base - h * (0.10 + 0.82 * u)
+        if rng.random() < 0.55:
+            k = 0.5 - 0.5 * math.cos(2 * math.pi * (t / 1.6 + i * 0.31))
+            col = (XMAS_GOLD, XMAS_RED, XMAS_WHITE)[i % 3]
+            out.append(bulb(px, py, 1.15, col, k, 0.85))
+        else:
+            col = (XMAS_RED, XMAS_GOLD, '#cfd8e0')[i % 3]
+            out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" '
+                       'opacity="0.95"/>' % (px, py, rng.uniform(1.5, 2.3), col))
+    # star: a steady glow, slowly pulsing, never strobing
+    k = 0.5 - 0.5 * math.cos(2 * math.pi * t / 4.8)
+    out.append('<circle cx="%.1f" cy="%.1f" r="15" fill="url(#starGlow)" '
+               'opacity="%.2f"/>' % (x, base - h - 2, 0.5 + 0.5 * k))
+    out.append('<path d="M%.1f %.1f l3.2 6.4 l7 1 l-5 5 l1.2 7 l-6.4 -3.4 l-6.4 3.4 '
+               'l1.2 -7 l-5 -5 l7 -1Z" fill="%s"/>'
+               % (x, base - h - 9, XMAS_GOLD))
+    # presents, sitting in the tree's spill
+    px0 = x - w * 0.42
+    for i, (dw, dh, col) in enumerate(((11, 8, XMAS_RED), (8, 7, XMAS_GREEN),
+                                       (9, 6, XMAS_GOLD))):
+        bx = px0 + i * 9
+        by = base - dh - 1
+        out.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" fill="%s"/>'
+                   % (bx, by, dw, dh, col))
+        out.append('<path d="M%.1f %.1f v%d M%.1f %.1f h%d" stroke="%s" '
+                   'stroke-width="1" opacity="0.75"/>'
+                   % (bx + dw / 2, by, dh, bx, by + dh * 0.45, dw, XMAS_WHITE))
+    out.append('<ellipse cx="%.1f" cy="%.1f" rx="%.0f" ry="16" fill="url(#glowWarm)" '
+               'opacity="0.5"/>' % (x, base + 2, w * 0.8))
+    return ''.join(out)
+
+
+def santa(t):
+    """Sleigh, three reindeer, a sparkle trail - one pass per loop.
+
+    The path climbs from below the type block on the left (so he never crosses
+    the wordmark) up to the moon's altitude, then holds the sky and exits right.
+    """
+    u = (t / LOOP) % 1.0
+    sx = -220 + 1900 * u
+    climb = _smoothstep((sx - 470) / 560.0)
+    sy = 340 - 238 * climb + 7.0 * math.sin(2 * math.pi * (u * 2.0))
+    if sx < -180 or sx > 1660:
+        return ''
+    # readable at 880px: the sleigh is ~60px wide on the design canvas
+    out = ['<g transform="translate(%.1f %.1f) scale(1.9)" opacity="0.97">'
+           % (sx, sy)]
+    # sparkle trail behind the runners
+    rng = random.Random(7)
+    for i in range(14):
+        p = (u * 3.0 + i * 0.071) % 1.0
+        tx = -18 - p * 210
+        ty = 6 + math.sin(p * 9.0 + i) * 5
+        out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="%s" opacity="%.2f"/>'
+                   % (tx, ty, 0.7 + p * 1.1, XMAS_WHITE, 0.5 * (1 - p)))
+    # three reindeer ahead of the sleigh
+    for i in range(3):
+        rx = -60 - i * 34
+        ry = -6 - i * 3 + math.sin(2 * math.pi * (u * 6.0) + i * 1.1) * 1.8
+        out.append(reindeer(rx, ry, u, i))
+    # sleigh: body, runner, back, and Santa
+    out.append('<path d="M0 0 q-4 -9 4 -11 q14 -3 22 0 q6 2 5 7 l-2 4Z" '
+               'fill="%s"/>' % XMAS_RED)
+    out.append('<path d="M-2 3 q30 5 34 0" fill="none" stroke="%s" '
+               'stroke-width="1.6"/>' % XMAS_GOLD)
+    out.append('<path d="M-1 -1 q22 4 29 -1" fill="none" stroke="#8e2a20" '
+               'stroke-width="1"/>')
+    out.append('<circle cx="8" cy="-14" r="4.1" fill="#e9c8a4"/>')
+    out.append('<path d="M4 -14 q4 -5 8 0 q-4 3 -8 0Z" fill="%s"/>' % XMAS_RED)
+    out.append('<path d="M4.5 -19.5 q3.5 -2.4 7 0 q-3.5 1.6 -7 0Z" fill="#f2f6fa"/>')
+    out.append('</g>')
+    return ''.join(out)
+
+
+def reindeer(x, y, u, i):
+    """A reindeer in profile: body, legs on a trot cycle, head, antlers."""
+    swing = math.sin(2 * math.pi * (u * 6.0) + i * 0.9 + 0.4)
+    leg = 4.2 * swing
+    col = '#3a2a24'
+    return ('<g transform="translate(%.1f %.1f)">'
+            '<ellipse cx="0" cy="0" rx="7.6" ry="3.6" fill="%s"/>'
+            '<path d="M-5 2 l%.1f 6 M-2 2 l%.1f 6 M2 2 l%.1f 6 M5 2 l%.1f 6" '
+            'stroke="%s" stroke-width="1.5" stroke-linecap="round"/>'
+            '<path d="M6.4 -1.4 q4.2 -1.6 5.4 1.6 q0.6 2 -1.6 2.4" fill="none" '
+            'stroke="%s" stroke-width="2.4" stroke-linecap="round"/>'
+            '<circle cx="11.8" cy="-0.4" r="2.1" fill="%s"/>'
+            '<path d="M11 -2.4 l-1.2 -3.4 M12.6 -2.6 l1.4 -3.2" stroke="%s" '
+            'stroke-width="2" stroke-linecap="round"/>'
+            '</g>'
+            % (x, y, col, leg, -leg, -leg, leg, col, col, col, col))
+
+
+# --------------------------------------------------------------------------
 # the cabin
 # --------------------------------------------------------------------------
 def cabin(t, stage, cfg):
@@ -1409,6 +1569,16 @@ def defs(cfg, stage):
       <stop offset="1" stop-color="%s" stop-opacity="0.22"/>
     </linearGradient>''' % (cfg['snow'][0], cfg['snow'][0], cfg['snow'][1]))
 
+    d.append('''<radialGradient id="lanternGlow" cx="50%%" cy="50%%" r="50%%">
+      <stop offset="0" stop-color="#ffd79a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd79a" stop-opacity="0"/>
+    </radialGradient>''')
+
+    d.append('''<radialGradient id="starGlow" cx="50%%" cy="50%%" r="50%%">
+      <stop offset="0" stop-color="#ffe9b0" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/>
+    </radialGradient>''')
+
     d.append('''<radialGradient id="peakGlow" cx="50%%" cy="50%%" r="50%%">
       <stop offset="0" stop-color="#5d86a8" stop-opacity="0.16"/>
       <stop offset="1" stop-color="#5d86a8" stop-opacity="0"/>
@@ -1557,7 +1727,8 @@ def defs(cfg, stage):
 # --------------------------------------------------------------------------
 # the scene
 # --------------------------------------------------------------------------
-def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=None):
+def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0,
+          view_w=None, theme='classic'):
     """Iteration `stage` of the scene, at time `t` of the loop."""
     if height != H:
         # every ridge, drift and glyph is placed in a 560px-tall design space;
@@ -1625,7 +1796,15 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(snow_bank(stage, cfg))
     out.append(path_worn(stage, cfg))
 
+    if theme == 'christmas':
+        out.append(snow_bank(stage, cfg))
+        out.append(xmas_tree(t, cfg, CABIN_X - 176, CABIN_BASE + 6, 128))
     out.append(cabin(t, stage, cfg))
+    if theme == 'christmas':
+        out.append(xmas_cabin(t, cfg, CABIN_X, CABIN_BASE, CABIN_W, CABIN_H,
+                              (CABIN_X + CABIN_W / 2, CABIN_BASE - CABIN_H - ROOF_H + 2),
+                              (CABIN_X - 11, CABIN_BASE - CABIN_H + 4),
+                              (CABIN_X + CABIN_W + 11, CABIN_BASE - CABIN_H + 4)))
     out.append(smoke(t, stage, cfg, 1.0 if cfg['name'] in ('winter', 'autumn') else 0.75))
     out.append(raven(stage))
     out.append(woodpile(stage, cfg))
@@ -1675,6 +1854,8 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
         out.append('<circle cx="%d" cy="%d" r="%.0f" fill="url(#moonGlow2)" '
                    'opacity="0.45"/>' % (cfg['moon'][0], cfg['moon'][1],
                                          cfg['moon'][2] * 3.4))
+    if theme == 'christmas':
+        out.append(santa(t))
     out.append(type_block(view_x, view_w))
 
     head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" '
@@ -1744,6 +1925,7 @@ def main():
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--list', action='store_true')
+    ap.add_argument('--theme', default='classic', choices=('classic', 'christmas'))
     args = ap.parse_args()
 
     if args.list:
@@ -1771,14 +1953,14 @@ def main():
         for i in range(n):
             svg = build(i * LOOP / n, args.iteration, season,
                         args.width, H, int(vx),
-                        int(vw) if vw else None)
+                        int(vw) if vw else None, args.theme)
             open(os.path.join(args.frames, 'f%04d.svg' % i), 'w',
                  encoding='utf-8', newline='\n').write(svg)
         print('wrote %d frames to %s' % (n, args.frames))
         return
 
     svg = build(0.0, args.iteration, season, args.width, H,
-                int(vx), int(vw) if vw else None)
+                int(vx), int(vw) if vw else None, args.theme)
     if args.check:
         if not os.path.exists(args.out):
             print('%s is missing' % os.path.basename(args.out))
