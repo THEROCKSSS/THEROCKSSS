@@ -109,6 +109,61 @@ class SeasonTests(unittest.TestCase):
             self.assertEqual(gs.season_for(datetime.date(2026, month, 15)), expected)
 
 
+class ChristmasTests(unittest.TestCase):
+    """Mira's point: ~490 lines of new Christmas logic had no test at all."""
+
+    def test_christmas_differs_from_classic_and_parses(self):
+        classic = gs.build(0.0, 10, "winter")
+        xmas = gs.build(0.0, 10, "winter", theme="christmas")
+        ET.fromstring(xmas)
+        self.assertNotEqual(classic, xmas)
+        self.assertIn('data-theme="christmas"', xmas)
+        self.assertIn('data-theme="classic"', classic)
+
+    def test_no_santa_removes_him_but_keeps_the_decorations(self):
+        with_santa = gs.build(0.0, 10, "winter", theme="christmas")
+        without = gs.build(0.0, 10, "winter", theme="christmas", no_santa=True)
+        self.assertNotEqual(with_santa, without)
+        self.assertIn('data-no-santa="1"', without)
+        # decorations survive: the tree's star glow is not part of santa()
+        self.assertIn("starGlow", without)
+
+    def test_christmas_loop_closes(self):
+        self.assertEqual(gs.build(0.0, 10, "winter", theme="christmas"),
+                         gs.build(gs.LOOP, 10, "winter", theme="christmas"))
+
+    def test_santa_never_crosses_the_branding(self):
+        """The whole point of the flight path; checked on every frame, not one."""
+        import re
+        box = (56.0, 44.0, 500.0, 282.0)
+        for i in range(60):
+            svg = gs.build(i * gs.LOOP / 60, 10, "winter", theme="christmas")
+            m = re.search(r'translate\((-?[\d.]+) (-?[\d.]+)\) scale\(([\d.]+)\)', svg)
+            if not m:
+                continue
+            sx, sy, sc = (float(x) for x in m.groups())
+            x0, x1 = sx - 130 * sc, sx + 34 * sc
+            y0, y1 = sy - 22 * sc, sy + 10 * sc
+            overlap = not (x1 < box[0] or x0 > box[2] or y1 < box[1] or y0 > box[3])
+            self.assertFalse(overlap, "santa over branding on frame %d" % i)
+
+
+class CheckStampTests(unittest.TestCase):
+    def test_check_honours_the_theme_stamp(self):
+        """--check used to rebuild as classic, so a christmas file was always stale."""
+        import subprocess
+        import tempfile
+        script = os.path.join(ROOT, "scripts", "generate_scene.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "xmas.svg")
+            subprocess.run([sys.executable, script, "--theme", "christmas",
+                            "--out", out], check=True, capture_output=True)
+            r = subprocess.run([sys.executable, script, "--check", "--out", out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("christmas", r.stdout)
+
+
 class CropTests(unittest.TestCase):
     def test_mobile_crop_keeps_the_design_space(self):
         wide = gs.build(0.0, 10, "winter", 1440, 560)

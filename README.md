@@ -17,21 +17,25 @@
  <a href="https://therocksss.github.io/hermes-skills-portfolio/">Skills catalog</a> ✦
  <a href="https://therocksss.github.io/smart-bulb-dashboard/">Smart Bulb docs</a> ✦
  <a href="https://github.com/THEROCKSSS?tab=followers">Follow</a> ✦
- <a href="./assets/scene.png">Still image</a>
+ <a href="./assets/scene-christmas.png">Still image</a>
 </p>
 
 </div>
 
 <picture>
-  <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="./assets/scene-mobile.png">
-  <source media="(max-width: 600px)" type="image/webp" srcset="./assets/scene-mobile.webp">
-  <source media="(prefers-reduced-motion: reduce)" srcset="./assets/scene.png">
-  <source type="image/webp" srcset="./assets/scene.webp">
-  <img src="./assets/scene.png" width="100%" alt="Owen — a cabin in a night clearing. A moonlit mountain range behind a pine forest, a log cabin with warm lit windows and chimney smoke, snow falling across the frame.">
+  <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="./assets/scene-christmas-mobile.png">
+  <source media="(max-width: 600px)" type="image/webp" srcset="./assets/scene-christmas-mobile.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="./assets/scene-christmas.png">
+  <source type="image/webp" srcset="./assets/scene-christmas.webp">
+  <img src="./assets/scene-christmas.png" width="100%" alt="Owen — a cabin in a night clearing at Christmas. A moonlit mountain range behind a pine forest, a log cabin with warm lit windows, roof lights and a wreath, a decorated tree beside it, and a sleigh crossing the sky as snow falls.">
 </picture>
 
 <p align="center">
   <sub><b>Ten iterations</b> from the first flat pass to this one — <a href="./assets/iterations.webp">watch the ladder</a> · <b>four seasons</b>, one parameter — <a href="./assets/seasons/spring.webp">spring</a> / <a href="./assets/seasons/summer.webp">summer</a> / <a href="./assets/seasons/autumn.webp">autumn</a> / <a href="./assets/seasons/winter.webp">winter</a></sub>
+</p>
+
+<p align="center">
+  <sub><b>Any other night</b> — the same clearing, undecorated: <a href="./assets/scene.webp">scene.webp</a></sub>
 </p>
 
 <p>

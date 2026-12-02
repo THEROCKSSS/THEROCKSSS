@@ -30,7 +30,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(ROOT, "scripts", "generate_scene.py")
-FPS = 12.5
+FPS = 60
 SEASONS = ("spring", "summer", "autumn", "winter")
 STAGES = range(1, 11)
 
@@ -46,8 +46,11 @@ CHROME_CANDIDATES = [
 # from winter to autumn has to move the mobile crop and the checked-in SVG with
 # it, or a phone silently gets last season's art.
 VARIANTS = {
-    "desktop": (1440, 560, None, 10, "winter"),
-    "mobile": (880, 560, "460:880", 10, "winter"),
+    "desktop": (1440, 560, None, 10, "winter", "classic"),
+    "mobile": (880, 560, "460:880", 10, "winter", "classic"),
+    # the Christmas edition ships alongside the original rather than replacing it
+    "christmas": (1440, 560, None, 10, "winter", "christmas"),
+    "christmas-mobile": (880, 560, "460:880", 10, "winter", "christmas"),
 }
 
 WORKERS = min(8, (os.cpu_count() or 4))
@@ -116,7 +119,7 @@ def encode_webp(png_dir, out, quality):
          "-loop", "0", "-preset", "default", "-an", "-vsync", "0", out])
 
 
-def frames_for(name, w, h, view, iteration, season):
+def frames_for(name, w, h, view, iteration, season, theme="classic"):
     """Write every frame's SVG, return the raster jobs."""
     svg_dir = os.path.join(ROOT, "frames", name, "svg")
     png_dir = os.path.join(ROOT, "frames", name, "png")
@@ -124,7 +127,7 @@ def frames_for(name, w, h, view, iteration, season):
         shutil.rmtree(d, ignore_errors=True)
         os.makedirs(d, exist_ok=True)
     args = ["--frames", svg_dir, "--fps", str(FPS), "--width", str(w),
-            "--iteration", str(iteration), "--season", season]
+            "--iteration", str(iteration), "--season", season, "--theme", theme]
     if view:
         args += ["--view", view]
     run([sys.executable, GEN] + args)
@@ -137,9 +140,9 @@ def frames_for(name, w, h, view, iteration, season):
 
 
 def build_variant(chrome, name, quality, hero_season=None):
-    w, h, view, iteration, season = VARIANTS[name]
+    w, h, view, iteration, season, theme = VARIANTS[name]
     season = hero_season or season
-    jobs = frames_for(name, w, h, view, iteration, season)
+    jobs = frames_for(name, w, h, view, iteration, season, theme)
     print("  rasterising %d frames..." % len(jobs))
     raster_many(chrome, jobs)
 
@@ -149,7 +152,8 @@ def build_variant(chrome, name, quality, hero_season=None):
 
     still_svg = os.path.join(ROOT, "frames", name, "still.svg")
     gen_svg(still_svg, ["--width", str(w),
-                        "--iteration", str(iteration), "--season", season]
+                        "--iteration", str(iteration), "--season", season,
+                        "--theme", theme]
             + (["--view", view] if view else []))
     still = os.path.join(ROOT, "assets", "scene%s.png" % suffix)
     rasterise(chrome, still_svg, still, w, h)
@@ -244,14 +248,16 @@ def main():
     ap.add_argument("--hero-season", choices=SEASONS, default="winter",
                     help="season for the hero itself (desktop + mobile + scene.svg)")
     ap.add_argument("--only", nargs="+", action="extend",
-                    choices=["desktop", "mobile", "seasons", "iterations", "reel"])
+                    choices=["desktop", "mobile", "christmas", "christmas-mobile",
+                             "seasons", "iterations", "reel"])
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
 
     chrome = find_chrome(args.chrome)
-    only = args.only or ["desktop", "mobile", "seasons", "iterations", "reel"]
+    only = args.only or ["desktop", "mobile", "christmas", "christmas-mobile",
+                         "seasons", "iterations", "reel"]
 
-    for name in ("desktop", "mobile"):
+    for name in ("desktop", "mobile", "christmas", "christmas-mobile"):
         if name in only:
             print("%s (%s):" % (name, args.hero_season))
             build_variant(chrome, name, args.quality, args.hero_season)
@@ -267,6 +273,19 @@ def main():
     if "reel" in only:
         print("reel:")
         build_reel(args.quality)
+
+    # the page backdrop: same scene with Santa removed, so he is not drawn twice
+    if "christmas" in only:
+        bg_svg = os.path.join(ROOT, "frames", "christmas-bg", "bg.svg")
+        os.makedirs(os.path.dirname(bg_svg), exist_ok=True)
+        gen_svg(bg_svg, ["--theme", "christmas", "--no-santa",
+                         "--iteration", "10", "--season", "winter"])
+        bg_png = os.path.join(ROOT, "assets", "christmas-bg.png")
+        raw = bg_png + ".raw.png"
+        rasterise(chrome, bg_svg, raw, 1440, 560)
+        palette_png(raw, bg_png + ".tmp.png")   # palette_png replaces its source
+        os.replace(raw, bg_png)
+        print("  christmas-bg.png %.0f KB" % (os.path.getsize(bg_png) / 1024))
 
     # the static SVG the README links to as its reduced-motion source
     run([sys.executable, GEN, "--iteration", "10", "--season", args.hero_season,
