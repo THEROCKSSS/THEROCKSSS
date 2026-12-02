@@ -240,3 +240,5 @@ Bring anything; there's a path for it. No gatekeeping, no "come back with a PR n
 </p>
 
 <p align="center"><sub>by Owen · built with Hermes Agent, Claude Code and Codex · <a href="AGENTS.md">AGENTS.md</a></sub></p>
+
+<!-- probe -->
