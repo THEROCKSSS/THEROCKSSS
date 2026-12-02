@@ -88,11 +88,12 @@ def season_cfg(name):
     """Every colour the scene needs, for one season, still at night."""
     c = {
         'winter': dict(
-            sky=('#01040a', '#040d16', '#081a27', '#0d2434'),
-            glow='#1b4a66',
-            far=('#16293c', '#5b87ab'), mid=('#0d1c28', '#37627f'),
-            near=('#0a141d', '#22455c'),
-            snow=('#eef6ff', '#9db9d0'),
+            sky=('#02060c', '#050d18', '#081621', '#0e2030'),
+            glow='#1d3f5c',
+            far=('#1d3852', '#8ba6bd'), deep=('#162c40', '#4d7593'),
+            mid=('#0e1c2b', '#3c5c7a'),
+            near=('#061019', '#27435c'),
+            snow=('#DCE7F1', '#93aec6'),
             land=('#08111a', '#0b1922', '#0f1f2b', '#15303f'),
             tree_far='#08131b', tree_near='#03080c', canopy='#0a1a22',
             canopy_lit='#2b4f66',
@@ -104,7 +105,8 @@ def season_cfg(name):
         'spring': dict(
             sky=('#02060c', '#051018', '#0a2029', '#123240'),
             glow='#2a6675',
-            far=('#1b3547', '#6d9cb2'), mid=('#10222e', '#40738a'),
+            far=('#1b3547', '#6d9cb2'), deep=('#16283a', '#4d7f96'),
+            mid=('#10222e', '#40738a'),
             near=('#0b1720', '#2a4f63'),
             snow=('#f2f8ff', '#a8c6d8'),
             land=('#0a1417', '#102021', '#162b25', '#1d3a2c'),
@@ -118,7 +120,8 @@ def season_cfg(name):
         'summer': dict(
             sky=('#010508', '#030c13', '#061a21', '#0a2b33'),
             glow='#1c5c60',
-            far=('#16303b', '#5a93a2'), mid=('#0c1f26', '#357387'),
+            far=('#16303b', '#5a93a2'), deep=('#0f2530', '#3f7a8a'),
+            mid=('#0c1f26', '#357387'),
             near=('#08141a', '#21505a'),
             snow=('#e2f0f8', '#93b6c6'),
             land=('#07130f', '#0b1c14', '#0f2418', '#173a24'),
@@ -132,7 +135,8 @@ def season_cfg(name):
         'autumn': dict(
             sky=('#040306', '#08060d', '#140e13', '#221511'),
             glow='#6f3a1e',
-            far=('#241b22', '#a07864'), mid=('#140e13', '#6d4835'),
+            far=('#241b22', '#a07864'), deep=('#1e171e', '#6b4c44'),
+            mid=('#140e13', '#6d4835'),
             near=('#0c090c', '#4a2e22'),
             snow=('#f2eee4', '#b19a86'),
             land=('#100b08', '#1a120c', '#241811', '#33231a'),
@@ -162,20 +166,81 @@ def season_for(date):
 # --------------------------------------------------------------------------
 # geometry helpers (shared with the look of iteration 1 on purpose)
 # --------------------------------------------------------------------------
-FAR = [(104, 118, 240, 210, 1.6), (298, 92, 200, 250, 1.7),
-       (498, 148, 240, 286, 1.5), (726, 206, 268, 214, 1.55),
-       (946, 238, 232, 196, 1.5), (1146, 186, 208, 244, 1.6),
-       (1332, 228, 244, 198, 1.5), (1468, 176, 200, 222, 1.6)]
-MID = [(-20, 62, 220, 190, 1.6), (176, 52, 190, 230, 1.7),
-       (368, 88, 214, 178, 1.5), (556, 64, 186, 220, 1.6),
-       (742, 104, 220, 186, 1.5), (948, 78, 194, 228, 1.6),
-       (1128, 118, 212, 178, 1.45), (1312, 82, 186, 220, 1.6),
-       (1458, 112, 204, 194, 1.5)]
-NEAR = [(-60, 34, 240, 200, 1.7), (150, 28, 210, 240, 1.6),
-        (352, 40, 230, 190, 1.5), (528, 24, 200, 250, 1.8),
-        (706, 36, 240, 200, 1.6), (912, 30, 210, 230, 1.7),
-        (1096, 42, 230, 200, 1.5), (1288, 28, 200, 240, 1.7),
-        (1444, 36, 230, 200, 1.6)]
+# Ranges are a ridged multifractal heightfield, not a row of cones. Peaks come
+# out of the noise; an envelope per range decides how tall it runs across the
+# frame, which is also how the wordmark keeps open sky - the near ranges are
+# deliberately low on the left third.
+def _hash01(i, seed):
+    x = (i * 374761393 + seed * 668265263) & 0xFFFFFFFF
+    x = ((x ^ (x >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((x ^ (x >> 16)) & 0xFFFFFF) / float(0xFFFFFF)
+
+
+def vnoise(x, freq, seed):
+    """Smooth 1D value noise in 0..1."""
+    u = x * freq
+    i0 = math.floor(u)
+    f = u - i0
+    a = _hash01(int(i0), seed)
+    b = _hash01(int(i0) + 1, seed)
+    t = f * f * (3.0 - 2.0 * f)
+    return a + (b - a) * t
+
+
+def ridge_noise(x, seed, octaves=5, freq=1.0 / 420.0, persistence=0.52):
+    """Ridged multifractal in 0..1: crests where the noise crosses 0.5."""
+    total = 0.0
+    amp = 1.0
+    norm = 0.0
+    for k in range(octaves):
+        n = vnoise(x, freq * (2.0 ** k), seed + k * 31)
+        r = 1.0 - abs(2.0 * n - 1.0)
+        total += amp * r * r
+        norm += amp
+        amp *= persistence
+    return total / norm
+
+
+def _smoothstep(t):
+    if t <= 0.0:
+        return 0.0
+    if t >= 1.0:
+        return 1.0
+    return t * t * (3.0 - 2.0 * t)
+
+
+# seed, base offset from the ground line, low, high, frequency, power, envelope
+RANGES = {
+    # far ranges keep their high-frequency detail (they read as sharp, distant
+    # alpine peaks); the nearer a range is, the fewer octaves and the softer its
+    # persistence, so the foreground reads as rounded, weathered ridges.
+    'deep': dict(seed=17, base=-30, lo=8, hi=150, freq=1 / 340.0, power=1.0,
+                 env=(0.46, 260, 1180), oct=5, pers=0.50, passes=1,
+                 peaks=[(90, 96, 300, 260, 1.5), (470, 128, 260, 330, 1.45),
+                        (840, 108, 300, 250, 1.5), (1180, 132, 280, 300, 1.4),
+                        (1450, 92, 240, 280, 1.55)]),
+    'far': dict(seed=41, base=0, lo=6, hi=282, freq=1 / 250.0, power=1.0,
+                env=(0.18, 210, 1100), oct=5, pers=0.52, passes=1,
+                peaks=[(96, 150, 250, 200, 1.55), (330, 118, 190, 260, 1.7),
+                       (508, 214, 240, 300, 1.4), (742, 262, 300, 200, 1.5),
+                       (980, 196, 220, 180, 1.6), (1152, 150, 180, 240, 1.75),
+                       (1332, 236, 270, 190, 1.45), (1470, 176, 200, 230, 1.6)]),
+    'mid': dict(seed=73, base=10, lo=4, hi=176, freq=1 / 150.0, power=1.0,
+                env=(0.28, 170, 1230), oct=3, pers=0.34, passes=2,
+                peaks=[(-30, 74, 240, 190, 1.6), (210, 52, 180, 250, 1.8),
+                       (360, 104, 250, 170, 1.45), (600, 62, 180, 240, 1.7),
+                       (776, 126, 260, 180, 1.4), (1000, 78, 190, 250, 1.75),
+                       (1150, 138, 240, 170, 1.35), (1320, 92, 180, 260, 1.7),
+                       (1470, 118, 230, 190, 1.5)]),
+    'near': dict(seed=109, base=18, lo=4, hi=70, freq=1 / 210.0, power=1.0,
+                 env=(0.55, 120, 1300), oct=2, pers=0.28, passes=2,
+                 peaks=[(-70, 42, 270, 210, 1.6), (150, 26, 190, 260, 1.9),
+                        (360, 50, 260, 190, 1.5), (560, 22, 180, 270, 2.0),
+                        (740, 44, 270, 200, 1.55), (950, 34, 200, 250, 1.8),
+                        (1130, 52, 260, 190, 1.5), (1320, 30, 190, 260, 1.9),
+                        (1460, 46, 250, 210, 1.6)]),
+}
+
 
 CABIN_X, CABIN_BASE, CABIN_W, CABIN_H = 986, 402, 126, 62
 ROOF_H = 40
@@ -187,10 +252,29 @@ BRIGHT = 46
 MILKY = 320
 
 
-def y_at(x, peaks, base, wobble=1.0):
-    """Ridge height at x: max of every peak's asymmetric concave falloff."""
+_PEAK = {}
+
+
+def _range_peak(r):
+    """The range's own maximum, so the tallest crest maps to exactly 1.0."""
+    key = (r['seed'], r.get('oct', 5), r['freq'], r.get('pers', 0.52))
+    if key not in _PEAK:
+        _PEAK[key] = max(ridge_noise(x, r['seed'], r.get('oct', 5), r['freq'],
+                                     r.get('pers', 0.52))
+                         for x in range(0, W + 1, 2)) or 1.0
+    return _PEAK[key]
+
+
+def y_at(x, r):
+    """Silhouette height of a range at x (screen y).
+
+    Peaks carry the alpine form - a max of asymmetric concave falloffs, which is
+    what gives a crisp summit and a long shoulder. The ridged noise is only a
+    small perturbation on top (6%), so the outline is not a row of identical
+    cones but is still unmistakably a mountain range.
+    """
     best = 0.0
-    for px, ph, wl, wr, sharp in peaks:
+    for px, ph, wl, wr, sharp in r['peaks']:
         w = wl if x < px else wr
         if w <= 0:
             continue
@@ -199,18 +283,33 @@ def y_at(x, peaks, base, wobble=1.0):
             h = ph * (1.0 - d) ** sharp
             if h > best:
                 best = h
-    if best > 6 and wobble:
-        best += (9.0 * math.sin(x / 96.0) + 5.0 * math.sin(x / 41.0 + 1.7)) * wobble
-    return base - max(best, 0.0)
+    if best > 8:
+        n = ridge_noise(x, r['seed'], r.get('oct', 3), r['freq'], 0.5) - 0.36
+        best += n * best * 0.16
+    floor, x0, x1 = r['env']
+    best *= floor + (1.0 - floor) * _smoothstep((x - x0) / (x1 - x0))
+    return (BASE + r['base']) - r['lo'] - best
 
 
-def ridge_pts(peaks, base, x0=-40, x1=W + 40, step=6, wobble=1.0):
-    pts = [(x0, float(base))]
+def ridge_pts(r, x0=-40, x1=W + 40, step=6, smooth=True):
+    """Sample the silhouette, then binomial-smooth it.
+
+    Raw octave noise puts a kink every few pixels, which reads as a zigzag
+    outline rather than a ridge. One 5-tap pass removes the kinks and leaves the
+    summits where they were.
+    """
+    base = BASE + r['base']
+    xs = []
     x = float(x0)
     while x <= x1:
-        pts.append((x, y_at(x, peaks, base, wobble)))
+        xs.append(x)
         x += step
-    pts.append((float(x1), float(base)))
+    ys = [y_at(x, r) for x in xs]
+    if smooth and len(ys) > 4:
+        for _ in range(r.get('passes', 1)):
+            ys = [ys[0]] + [(ys[i - 1] + 2 * ys[i] + ys[i + 1]) / 4.0
+                            for i in range(1, len(ys) - 1)] + [ys[-1]]
+    pts = [(float(x0), float(base))] + list(zip(xs, ys)) + [(float(x1), float(base))]
     return pts
 
 
@@ -370,31 +469,26 @@ GROUND_SHADOW = (-0.955, 0.296)    # where a vertical object's shadow lands
 _LIT_CACHE = {}
 
 
-def lit_spans(peaks, base, wobble=1.0, step=7):
-    """Which stretches of a ridge the moon can actually see.
-
-    Marches a ray from each point on the silhouette toward the light and asks
-    whether that ridge's own terrain blocks it. Memoised: the geometry does not
-    animate, so this runs once per range per process, not once per frame.
-    """
-    key = (id(peaks), base, wobble)
+def lit_spans(r, step=7):
+    """Stretches of a ridge the moon can actually see, by marching shadow rays."""
+    key = (r['seed'], r['base'], r['lo'], r['hi'])
     if key in _LIT_CACHE:
         return _LIT_CACHE[key]
     lx, ly = LIGHT
     spans, start = [], None
     x = 0.0
     while x <= W:
-        y = y_at(x, peaks, base, wobble)
+        y = y_at(x, r)
         occluded = False
-        t = 4.0
-        while t < 700.0:
+        t = 5.0
+        while t < 720.0:
             xx = x + lx * t
-            if xx > W + 80:
+            if xx > W + 90:
                 break
-            if y_at(xx, peaks, base, wobble) < (y + ly * t) - 0.6:
+            if y_at(xx, r) < (y + ly * t) - 0.8:
                 occluded = True
                 break
-            t += 4.0
+            t += 5.0
         if occluded and start is None:
             start = x
         elif not occluded and start is not None:
@@ -407,31 +501,28 @@ def lit_spans(peaks, base, wobble=1.0, step=7):
     return spans
 
 
-def shadow_bands(peaks, base, wobble, sid, opacity=0.55):
-    """Paint the occlusion shadow onto a ridge face.
-
-    A shadowed stretch is a vertical wash below the ridge that dies out inside
-    ~120 px - not a curtain to the ground, which is what a flat fill reads as.
-    """
+def shadow_bands(r, sid, opacity=0.34):
+    """Occlusion shadow painted onto the face, dying out ~130px below the crest."""
     out = []
-    for i, (x0, x1) in enumerate(lit_spans(peaks, base, wobble)):
-        if x1 - x0 < 10:
+    base = BASE + r['base']
+    for k, (x0, x1) in enumerate(lit_spans(r)):
+        if x1 - x0 < 12:
             continue
         pts = []
         x = x0
         while x <= x1:
-            pts.append((x, y_at(x, peaks, base, wobble)))
-            x += 8
+            pts.append((x, y_at(x, r)))
+            x += 7
         if len(pts) < 2:
             continue
         top = min(p[1] for p in pts)
-        gid = 'fs%s%d' % (sid, i)
+        gid = 'fs%s%d' % (sid, k)
         out.append('<linearGradient id="%s" x1="0" y1="%.0f" x2="0" y2="%.0f" '
                    'gradientUnits="userSpaceOnUse">'
-                   '<stop offset="0" stop-color="#000000" stop-opacity="0.42"/>'
-                   '<stop offset="0.55" stop-color="#000000" stop-opacity="0.16"/>'
+                   '<stop offset="0" stop-color="#000000" stop-opacity="0.46"/>'
+                   '<stop offset="0.55" stop-color="#000000" stop-opacity="0.17"/>'
                    '<stop offset="1" stop-color="#000000" stop-opacity="0"/>'
-                   '</linearGradient>' % (gid, top, top + 128))
+                   '</linearGradient>' % (gid, top, top + 132))
         d = smooth_path(pts)
         body = d + ' L%.1f %.1f L%.1f %.1fZ' % (pts[-1][0], base, pts[0][0], base)
         out.append('<path d="%s" fill="url(#%s)" opacity="%.2f"/>' % (body, gid, opacity))
@@ -471,131 +562,107 @@ def contact(x, base, w, op=0.42):
 # --------------------------------------------------------------------------
 # terrain
 # --------------------------------------------------------------------------
-def flank(peaks, base, px, direction, span, wobble=1.0, steps=8):
-    """Walk the ridge away from a peak until it flattens into a saddle."""
-    pts = [(float(px), y_at(px, peaks, base, wobble))]
-    prev = pts[0][1]
-    for i in range(1, steps + 1):
-        x = px + direction * span * i / steps
-        y = y_at(x, peaks, base, wobble)
-        if i > 1 and abs(y - prev) < 0.8:
-            break
-        pts.append((x, y))
-        prev = y
-    return pts
-
-
-def mountain(peaks, base, fill, rim, stage, shade_op, rim_op, wid=1.5,
-             snow=None, snowline=None, fog_op=0.0, wobble=1.0, sid='r'):
-    pts = ridge_pts(peaks, base, wobble=wobble)
-    d = smooth_path(pts)
-    body = body_of(pts, base)
-    out = ['<path d="%s" fill="%s"/>' % (body, fill)]
-    out.append('<path d="%s" fill="url(#rangeShade)" opacity="%.2f"/>' % (body, shade_op))
-    if stage >= 3:
-        # every peak gets a shadow face and a lit face, clipped to the ridge, so
-        # the silhouette stays exact but the mass reads as a solid with a light
-        out.append('<clipPath id="mc%s"><path d="%s"/></clipPath>' % (sid, body))
-        out.append('<g clip-path="url(#mc%s)">' % sid)
-        for px, ph, wl, wr, sharp in peaks:
-            if ph < 45:
-                continue
-            ay = base - ph
-            left = flank(peaks, base, px, -1, wl * 0.95, wobble)
-            right = flank(peaks, base, px, 1, wr * 0.95, wobble)
-            if len(left) > 2:
-                poly = ('M%.1f %.1f ' % (px, ay)
-                        + ' '.join('L%.1f %.1f' % q for q in left)
-                        + ' L%.1f %.1f L%.1f %.1fZ' % (left[-1][0], base, px, base))
-                out.append('<path d="%s" fill="url(#facetShade)"/>' % poly)
-            if len(right) > 2:
-                poly = ('M%.1f %.1f ' % (px, ay)
-                        + ' '.join('L%.1f %.1f' % q for q in right)
-                        + ' L%.1f %.1f L%.1f %.1fZ' % (right[-1][0], base, px, base))
-                out.append('<path d="%s" fill="url(#facetLit)"/>' % poly)
-            cx2 = px + wr * 0.22
-            out.append('<path d="M%.1f %.1f L%.1f %.1f" stroke="#000000" '
-                       'stroke-opacity="0.16" stroke-width="1"/>'
-                       % (px, ay + 4, cx2, y_at(cx2, peaks, base, wobble)))
-        out.append('</g>')
-        out.append('<g clip-path="url(#mc%s)">%s</g>'
-                   % (sid, shadow_bands(peaks, base, wobble, sid, 0.13)))
-        out.append('<path d="%s" fill="url(#rangeLit)" opacity="0.35"/>' % body)
-    if snow and snowline:
-        out.append(snow_caps(peaks, base, snowline, snow, wobble=wobble, sid=sid))
-    out.append('<path d="%s" fill="none" stroke="%s" stroke-opacity="%.2f" '
-               'stroke-width="%s" stroke-linejoin="round"/>'
-               % (d, rim, rim_op, wid))
-    if stage >= 3:
-        out.append('<path d="%s" fill="none" stroke="url(#rimFade)" '
-                   'stroke-opacity="0.9" stroke-width="%.1f" '
-                   'stroke-linejoin="round"/>' % (d, wid * 0.9))
-    if fog_op:
-        out.append('<rect x="0" y="%.0f" width="%d" height="150" '
-                   'fill="url(#fogBand)" opacity="%.2f"/>' % (base - 120, W, fog_op))
-    return ''.join(out)
-
-
-def snow_caps(peaks, base, snowline, cols, amp=20, wobble=1.0, sid='r'):
-    """Snow is a clip over the ridge, never a free-floating polygon."""
-    pts = ridge_pts(peaks, base, wobble=wobble)
+def snow_caps(r, sid, snowline, amp, cols):
+    """Snow is a clip over the ridge, with gullies fingering down from the crests."""
+    base = BASE + r['base']
+    pts = ridge_pts(r)
     body = body_of(pts, base)
     wave = []
     x = -60.0
     while x <= W + 60:
         y = (snowline
-             + amp * math.sin(x / 78.0)
-             + amp * 0.55 * math.sin(x / 31.0 + 2.1)
-             + amp * 0.30 * math.sin(x / 13.0 + 0.7)
-             + 2.6 * math.sin(x / 4.7 + 1.2))
+             + amp * math.sin(x / 74.0)
+             + amp * 0.55 * math.sin(x / 29.0 + 2.1)
+             + amp * 0.30 * math.sin(x / 12.0 + 0.7)
+             + 2.4 * math.sin(x / 4.3 + 1.2))
         wave.append((x, y))
         x += 5
     clip = ('M-60 -60 L%d -60 L' % (W + 60)
             + ' L'.join('%.1f %.1f' % (a, b) for a, b in reversed(wave)) + 'Z')
-    gullies = []
-    for px, ph, wl, wr, sharp in peaks:
-        if ph < 90:
-            continue
-        ay = base - ph
-        for dx, ln in ((-0.10, 0.30), (0.16, 0.22), (0.34, 0.16)):
-            x0 = px + wl * dx
-            y0 = ay + 5
-            gullies.append('<path d="M%.1f %.1f C %.1f %.1f, %.1f %.1f, %.1f %.1f" '
-                           'fill="none" stroke="%s" stroke-opacity="0.26" '
-                           'stroke-width="1.1"/>'
-                           % (x0, y0, x0 - 3, y0 + ph * ln * 0.5, x0 + 4,
-                              y0 + ph * ln * 0.8, x0 + 1, y0 + ph * ln, cols[0]))
+    rng = random.Random(r['seed'])
+    gul = []
+    x = 0.0
+    while x < W:
+        y = y_at(x, r)
+        if y < snowline - 4:
+            depth = min(104.0, (snowline - y) * 2.6 + 12)
+            if rng.random() < 0.22:
+                gul.append('<path d="M%.1f %.1f C %.1f %.1f, %.1f %.1f, %.1f %.1f" '
+                           'fill="none" stroke="%s" stroke-opacity="0.15" '
+                           'stroke-width="%.1f"/>'
+                           % (x, y + 3, x - 3, y + depth * 0.4, x + 3,
+                              y + depth * 0.75, x + 1, y + depth, cols[0],
+                              rng.uniform(0.7, 1.3)))
+        x += 9.0
     return ('<clipPath id="sc%s"><path d="%s"/></clipPath>'
             '<clipPath id="sb%s"><path d="%s"/></clipPath>'
             '<g clip-path="url(#sc%s)">'
             '<path d="%s" fill="url(#snowGrad)"/>'
-            '<path d="%s" fill="none" stroke="%s" stroke-opacity="0.22" '
-            'stroke-width="1"/>'
+            '<path d="%s" fill="none" stroke="%s" stroke-opacity="0.20" stroke-width="1"/>'
             '<g clip-path="url(#sb%s)">%s</g></g>'
-            % (sid, clip, sid, body, sid, body, body, cols[0], sid,
-               ''.join(gullies)))
+            % (sid, clip, sid, body, sid, body, body, cols[0], sid, ''.join(gul)))
+
+
+def mountain(r, fill, rim, stage, shade_op=0.55, rim_op=0.4, wid=1.3,
+             snow=None, snowline=None, snow_amp=20.0, fog_op=0.0, sid='r'):
+    """One range: mass, occluded faces, snow, rim light, haze."""
+    base = BASE + r['base']
+    pts = ridge_pts(r)
+    d = smooth_path(pts)
+    body = body_of(pts, base)
+    out = ['<path d="%s" fill="%s"/>' % (body, fill),
+           '<path d="%s" fill="url(#rangeShade)" opacity="%.2f"/>' % (body, shade_op)]
+    if stage >= 3:
+        out.append('<clipPath id="mc%s"><path d="%s"/></clipPath>' % (sid, body))
+        out.append('<g clip-path="url(#mc%s)">%s</g>'
+                   % (sid, shadow_bands(r, sid, 0.30)))
+        out.append('<path d="%s" fill="url(#rangeLit)" opacity="0.42"/>' % body)
+    if snow and snowline is not None:
+        out.append(snow_caps(r, sid, snowline, snow_amp, snow))
+    out.append('<path d="%s" fill="none" stroke="%s" stroke-opacity="%.2f" '
+               'stroke-width="%s" stroke-linejoin="round"/>'
+               % (d, rim, rim_op, wid))
+    if stage >= 3:
+        out.append('<path d="%s" fill="none" stroke="url(#rimFade)" '
+                   'stroke-opacity="0.38" stroke-width="%.1f" '
+                   'stroke-linejoin="round"/>' % (d, wid * 0.85))
+    if fog_op:
+        out.append('<rect x="0" y="%.0f" width="%d" height="170" '
+                   'fill="url(#fogBand)" opacity="%.2f"/>' % (base - 150, W, fog_op))
+    return ''.join(out)
 
 
 def pine(x, base, height, width, fill, snow=0.0, seed=0, lit=0.0, kind='pine'):
-    """A conifer as one notched silhouette - reads at 20px and at 300px."""
+    """A conifer as one notched silhouette.
+
+    Every tree leans, tapers and notches differently - `lean` drifts the crown,
+    `taper` decides how fast it narrows, and the tier count and notch depth are
+    seeded per tree. A single shape repeated across a field is the tell that
+    makes an illustrated forest read as a pattern.
+    """
     rng = random.Random(seed or int(x * 31 + height))
     half = width * 0.5
-    layers = 4 if height < 60 else 5
+    layers = rng.randint(4, 6) if height >= 70 else rng.randint(3, 4)
+    lean = rng.uniform(-0.06, 0.06) * height
+    taper = rng.uniform(0.86, 0.97)
+    notch = rng.uniform(0.26, 0.42)
     left, right, tiers = [], [], []
     for i in range(layers):
         t = i / layers
-        y_in = base - height * (0.16 + 0.80 * t)
-        y_out = base - height * (0.16 + 0.80 * t + 0.20)
-        w_at = half * (1.0 - t * 0.94) * rng.uniform(0.92, 1.06)
-        left.append((x - w_at * 0.34, y_in))
-        left.append((x - w_at, y_out))
-        right.append((x + w_at * 0.34, y_in))
-        right.append((x + w_at, y_out))
-        tiers.append((y_out, w_at))
+        y_in = base - height * (0.14 + 0.82 * t)
+        y_out = base - height * (0.14 + 0.82 * t + rng.uniform(0.15, 0.25))
+        w_at = half * (1.0 - t * taper) * rng.uniform(0.86, 1.12)
+        dx = lean * t
+        left.append((x - w_at * notch + dx, y_in))
+        left.append((x - w_at + dx, y_out))
+        right.append((x + w_at * notch + dx, y_in))
+        right.append((x + w_at + dx, y_out))
+        tiers.append((y_out, w_at, dx))
 
     trunk_w = max(1.4, width * 0.045)
-    outline = ([(x - trunk_w, base)] + left +
-               [(x, base - height)] + list(reversed(right)) + [(x + trunk_w, base)])
+    apex = (x + lean, base - height)
+    outline = ([(x - trunk_w, base)] + left + [apex]
+               + list(reversed(right)) + [(x + trunk_w, base)])
     d = 'M' + ' L'.join('%.1f %.1f' % (a, b) for a, b in outline) + 'Z'
 
     out = ['<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s"/>'
@@ -604,33 +671,33 @@ def pine(x, base, height, width, fill, snow=0.0, seed=0, lit=0.0, kind='pine'):
 
     if lit:
         # moon side catches a sliver of light on each branch tip
-        for y_out, w_at in tiers:
+        for y_out, w_at, dx in tiers:
             out.append('<path d="M%.1f %.1f L%.1f %.1f L%.1f %.1fZ" fill="#a9c8de" '
                        'opacity="%.2f"/>'
-                       % (x + w_at * 0.42, y_out + height * 0.055,
-                          x + w_at * 0.98, y_out - height * 0.004,
-                          x + w_at * 0.52, y_out - height * 0.035,
+                       % (x + dx + w_at * 0.42, y_out + height * 0.055,
+                          x + dx + w_at * 0.98, y_out - height * 0.004,
+                          x + dx + w_at * 0.52, y_out - height * 0.035,
                           lit * 0.16))
     if snow and height > 60:
-        for i in range(layers - 1, max(layers - 3, 0) - 1, -1):
-            t = i / layers
-            y = base - height * (0.16 + 0.80 * t + 0.20)
-            w_at = half * (1.0 - t * 0.94)
-            cap = [(x - w_at * 0.30, y + height * 0.018),
-                   (x + w_at * 0.16, y + height * 0.004),
-                   (x + w_at * 0.94, y - height * 0.012),
-                   (x + w_at * 0.34, y + height * 0.034)]
+        for idx in range(layers - 1, max(layers - 3, 0) - 1, -1):
+            t = idx / layers
+            y = base - height * (0.14 + 0.82 * t + 0.20)
+            w_at, dx = half * (1.0 - t * taper), lean * t
+            cap = [(x + dx - w_at * 0.30, y + height * 0.018),
+                   (x + dx + w_at * 0.16, y + height * 0.004),
+                   (x + dx + w_at * 0.94, y - height * 0.012),
+                   (x + dx + w_at * 0.34, y + height * 0.034)]
             cd = 'M' + ' L'.join('%.1f %.1f' % (a, b) for a, b in cap) + 'Z'
-            out.append('<path d="%s" fill="#dfeef8" opacity="%.2f"/>' % (cd, snow * 0.34))
+            out.append('<path d="%s" fill="#dfeef8" opacity="%.2f"/>'
+                       % (cd, snow * rng.uniform(0.22, 0.40)))
     if kind == 'bud':
         rng2 = random.Random(seed + 7)
-        for y_out, w_at in tiers[:3]:
-            for s in (-1, 1):
+        for y_out, w_at, dx in tiers[:3]:
+            for sg in (-1, 1):
                 out.append('<circle cx="%.1f" cy="%.1f" r="%.1f" fill="#4f8f4a" '
                            'opacity="0.32"/>'
-                           % (x + s * w_at * rng2.uniform(0.55, 0.8),
-                              y_out - height * 0.02,
-                              max(0.7, height * 0.009)))
+                           % (x + dx + sg * w_at * rng2.uniform(0.55, 0.8),
+                              y_out - height * 0.02, max(0.7, height * 0.009)))
     return ''.join(out)
 
 
@@ -713,8 +780,9 @@ def near_band(base, count, hmin, hmax, seed, cfg, stage, jitter=6, fill=None,
     while x < W + 40 and count > 0:
         h = rng.uniform(hmin, hmax)
         specs.append((x, base + rng.uniform(-jitter, jitter), h,
-                      h * rng.uniform(0.36, 0.52)))
-        x += rng.uniform(70, 190)
+                      h * rng.uniform(0.34, 0.54)))
+        # clusters with real gaps: even spacing reads as wallpaper
+        x += rng.choice([22, 28, 34, 210, 300, 420])
         count -= 1
     out = []
     if stage >= 3:
@@ -756,12 +824,12 @@ def ground_detail(cfg, kind):
     out = []
     if kind == 'snow':
         # sparkle - static, only where the moon can reach
-        for _ in range(210):
+        for _ in range(340):
             x = rng.uniform(0, W)
-            y = rng.uniform(410, H - 6)
+            y = rng.uniform(402, H - 6)
             r = rng.uniform(0.4, 1.05)
             out.append('<circle cx="%.1f" cy="%.1f" r="%.2f" fill="#eaf4ff" '
-                       'opacity="%.2f"/>' % (x, y, r, rng.uniform(0.12, 0.55)))
+                       'opacity="%.2f"/>' % (x, y, r, rng.uniform(0.16, 0.68)))
         # wind-packed streaks: few, short and faint - as full-length 1px lines
         # they read as scratches on the frame rather than as texture
         for _ in range(6):
@@ -1107,16 +1175,16 @@ def fence(cfg):
 
 
 def path_worn(stage, cfg):
-    """The track somebody actually walks: a curve with edges, not a ribbon."""
+    """The track somebody actually walks - and the eye's guide to the cabin."""
     d = 'M742 566 C 812 512, 906 462, 1040 410'
-    out = ['<path d="%s" fill="none" stroke="#060e15" stroke-width="20" '
-           'stroke-linecap="round" opacity="0.55"/>' % d,
-           '<path d="%s" fill="none" stroke="#1b3042" stroke-width="6" '
-           'stroke-linecap="round" opacity="0.28"/>' % d]
+    out = ['<path d="%s" fill="none" stroke="#0a141c" stroke-width="24" '
+           'stroke-linecap="round" opacity="0.45"/>' % d,
+           '<path d="%s" fill="none" stroke="#16283a" stroke-width="8" '
+           'stroke-linecap="round" opacity="0.30"/>' % d]
     if stage >= 4:
-        out.append('<path d="%s" fill="none" stroke="#7f9db2" stroke-width="1.6" '
-                   'stroke-linecap="round" opacity="0.20" '
-                   'stroke-dasharray="3 9"/>' % d)
+        out.append('<path d="%s" fill="none" stroke="#a9c6da" stroke-width="2.2" '
+                   'stroke-linecap="round" opacity="0.30" '
+                   'stroke-dasharray="4 11"/>' % d)
     return ''.join(out)
 
 
@@ -1336,10 +1404,15 @@ def defs(cfg, stage):
 
     d.append('''<linearGradient id="snowGrad" x1="0" y1="120" x2="0" y2="330"
         gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="%s" stop-opacity="0.72"/>
-      <stop offset="0.55" stop-color="%s" stop-opacity="0.40"/>
-      <stop offset="1" stop-color="%s" stop-opacity="0.08"/>
+      <stop offset="0" stop-color="%s" stop-opacity="0.97"/>
+      <stop offset="0.45" stop-color="%s" stop-opacity="0.78"/>
+      <stop offset="1" stop-color="%s" stop-opacity="0.22"/>
     </linearGradient>''' % (cfg['snow'][0], cfg['snow'][0], cfg['snow'][1]))
+
+    d.append('''<radialGradient id="peakGlow" cx="50%%" cy="50%%" r="50%%">
+      <stop offset="0" stop-color="#5d86a8" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#5d86a8" stop-opacity="0"/>
+    </radialGradient>''')
 
     d.append('''<radialGradient id="meltPatch" cx="50%%" cy="50%%" r="52%%">
       <stop offset="0" stop-color="#e8f4fc" stop-opacity="0.85"/>
@@ -1516,17 +1589,30 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(clouds(t, stage, cfg))
     out.append(moon(stage, cfg))
 
-    out.append(mountain(FAR, BASE, cfg['far'][0], cfg['far'][1], stage,
-                        shade_op=0.55, rim_op=0.42, wid=1.4,
+    if on['depth']:
+        # furthest range: barely separated from the sky, and only its shoulders
+        # clear the next ridge - that gap is what reads as distance
+        out.append(mountain(RANGES['deep'], cfg['deep'][0], cfg['deep'][1], stage,
+                            shade_op=0.30, rim_op=0.16, wid=1.0,
+                            fog_op=0.0, sid='deep'))
+        out.append('<ellipse cx="760" cy="%d" rx="620" ry="150" '
+                   'fill="url(#peakGlow)"/>' % (BASE - 150))
+        out.append('<rect x="0" y="%d" width="%d" height="130" fill="url(#fogBand)" '
+                   'opacity="0.42"/>' % (BASE - 176, W))
+    out.append(mountain(RANGES['far'], cfg['far'][0], cfg['far'][1], stage,
+                        shade_op=0.52, rim_op=0.20, wid=1.4,
                         snow=cfg['snow'] if snow_amt else None,
-                        snowline=196 if cfg['name'] != 'summer' else 218,
-                        fog_op=0.22 if on['depth'] else 0.0, sid='far'))
-    out.append(mountain(MID, BASE + 10, cfg['mid'][0], cfg['mid'][1], stage,
-                        shade_op=0.68, rim_op=0.26, wid=1.3,
-                        snow=None, fog_op=0.12 if on['depth'] else 0.0, sid='mid'))
-    out.append(mountain(NEAR, BASE + 18, cfg['near'][0], cfg['near'][1], stage,
-                        shade_op=0.75, rim_op=0.16, wid=1.1,
-                        fog_op=0.0, wobble=0.7, sid='near'))
+                        snowline=198 if cfg['name'] != 'summer' else 220,
+                        snow_amp=17.0,
+                        fog_op=0.34 if on['depth'] else 0.0, sid='far'))
+    out.append(mountain(RANGES['mid'], cfg['mid'][0], cfg['mid'][1], stage,
+                        shade_op=0.70, rim_op=0.16, wid=1.3,
+                        snow=cfg['snow'] if snow_amt > 0.5 else None,
+                        snowline=322, snow_amp=13.0,
+                        fog_op=0.26 if on['depth'] else 0.0, sid='mid'))
+    out.append(mountain(RANGES['near'], cfg['near'][0], cfg['near'][1], stage,
+                        shade_op=0.78, rim_op=0.14, wid=1.1,
+                        fog_op=0.0, sid='near'))
     out.append('<rect x="0" y="%d" width="%d" height="150" fill="url(#fogBand)" '
                'opacity="%.2f"/>' % (BASE - 130, W, 0.55 if on['depth'] else 0.85))
 
@@ -1544,25 +1630,24 @@ def build(t=0.0, stage=10, season='winter', width=W, height=H, view_x=0, view_w=
     out.append(raven(stage))
     out.append(woodpile(stage, cfg))
     out.append(fence(cfg))
-    out.append(near_band(474, 10, 40, 68, seed=205, cfg=cfg, stage=stage,
+    out.append(near_band(474, 7, 40, 68, seed=205, cfg=cfg, stage=stage,
                          jitter=4, snow=snow_amt * 0.55, lit=0.7))
-    out.append(near_band(506, 8, 58, 94, seed=143, cfg=cfg, stage=stage,
+    out.append(near_band(506, 5, 58, 94, seed=143, cfg=cfg, stage=stage,
                          jitter=6, snow=snow_amt * 0.55, lit=0.6))
     out.append(tree_shadowed(-14, 524, 344, 138, cfg['tree_near'], cfg, stage,
                              snow=snow_amt * (0.72 if stage >= 9 else 0.4), seed=7, lit=1.0))
-    out.append(tree_shadowed(74, 536, 268, 112, cfg['tree_near'], cfg, stage,
-                             snow=snow_amt * (0.62 if stage >= 9 else 0.3), seed=19, lit=0.9))
+
     out.append(tree_shadowed(1436, 532, 316, 132, cfg['tree_near'], cfg, stage,
                              snow=snow_amt * 0.35, seed=13, lit=0.9))
     out.append(tree_shadowed(1348, 544, 262, 108, cfg['tree_near'], cfg, stage,
                              snow=snow_amt * 0.25, seed=23, lit=0.8))
-    out.append(near_band(556, 6, 66, 104, seed=311, cfg=cfg, stage=stage,
+    out.append(near_band(556, 4, 66, 104, seed=311, cfg=cfg, stage=stage,
                          jitter=5, snow=0.0, lit=0.5))
 
     if on['final']:
         out.append('<path d="M-40 %d L-40 552 C 240 520, 520 566, 760 546 '
-                   'C 1000 526, 1240 566, 1480 540 L1480 %dZ" fill="#060f16" '
-                   'opacity="0.85"/>' % (H + 40, H + 40))
+                   'C 1000 526, 1240 566, 1480 540 L1480 %dZ" fill="#08131d" '
+                   'opacity="0.5"/>' % (H + 40, H + 40))
         out.append('<path d="M-40 552 C 240 520, 520 566, 760 546 C 1000 526, '
                    '1240 566, 1480 540" fill="none" stroke="#3d6076" '
                    'stroke-opacity="0.18" stroke-width="1.4"/>')
