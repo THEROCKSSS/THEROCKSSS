@@ -152,6 +152,8 @@ These are all public repositories created since September 20, 2026. The list bel
 
 | Repository | Type | What it is |
 |---|---|---|
+| [dxrp-mcp](https://github.com/THEROCKSSS/dxrp-mcp) | Original | DXRP network API as MCP tools: 333 operations, read-only by default, portable Hermes plugin. v1 live; v2 admin Discord bot planned. |
+| [proxmox-mcp-server](https://github.com/THEROCKSSS/proxmox-mcp-server) | Fork | MCP server for Proxmox VE and Datacenter Manager: 371 tools for VMs, containers, storage, clusters, HA and SDN, with read-only mode and protected guests. Deploy Ubuntu, Kali and PDM VMs by asking. |
 | [ScarlettPort](https://github.com/THEROCKSSS/ScarlettPort) | Fork | Native PC port layer for an Xbox Series X\|S title: the game's x64 code runs on your CPU and its RDNA2 GPU code is recompiled for your graphics card. Bring your own files. |
 | [sloga-ai-skill](https://github.com/THEROCKSSS/sloga-ai-skill) | Original | Skills, verified API docs, a stdlib CLI and an AI HUB server blueprint for Sloga — the Discord alternative that ships no developer documentation. |
 | [craig](https://github.com/THEROCKSSS/craig) | Fork | Craig is a multi-track voice recorder for Discord. |
@@ -214,7 +216,7 @@ These are all public repositories created since September 20, 2026. The list bel
 | [drawio-skill](https://github.com/THEROCKSSS/drawio-skill) | Fork | Agent skill that turns natural language, code, Terraform/K8s, SQL, OpenAPI, AsyncAPI, Protobuf and GraphQL sources into editable, tested draw.io architecture diagrams: incremental sync, multi-view projection, drift diff, CI architecture tests, whiteboard derasterize, interactive HTML/PPTX/Mermaid exports. |
 | [framecoded](https://github.com/THEROCKSSS/framecoded) | Fork | No description provided |
 
-*61 public repositories created since 2026-09-20. Metadata from GitHub; refreshed daily. Forks are labeled above.*
+*63 public repositories created since 2026-09-20. Metadata from GitHub; refreshed daily. Forks are labeled above.*
 
 <!-- RECENT-REPOS:END -->
 
